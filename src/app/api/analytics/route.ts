@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/env";
+import { requireAuth } from "@/lib/auth/server-auth";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -85,6 +86,10 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
+    // Visitor statistics are admin-only; the public CORS policy only covers event tracking (POST)
+    const auth = requireAuth(req);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(req.url);
     const period = searchParams.get("period") || "30d";
     const site = searchParams.get("site") || "all";
@@ -96,6 +101,7 @@ export async function GET(req: NextRequest) {
     const res = await fetch(
       `${apiUrl}/v1/analytics/stats?period=${encodeURIComponent(period)}&site=${encodeURIComponent(site)}`,
       {
+        headers: { Authorization: `Bearer ${auth.token}` },
         cache: "no-store",
       },
     );
