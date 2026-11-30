@@ -22,6 +22,7 @@ import {
   YAxis,
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
+import { useAbortableRequest } from "@/hooks/use-abortable-request";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -118,10 +119,13 @@ export default function DashboardPage() {
     React.useState<AnalyticsStats | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
 
+  const beginRequest = useAbortableRequest();
+
   const fetchData = React.useCallback(async () => {
+    const signal = beginRequest();
     try {
       const fetchJson = async (url: string) => {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal });
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         return res.json();
       };
@@ -135,6 +139,9 @@ export default function DashboardPage() {
           fetchJson("/api/comments?limit=1"),
           fetchJson("/api/analytics?period=24h"),
         ]);
+
+      // A newer refresh (or unmount) superseded this one.
+      if (signal.aborted) return;
 
       if (telRes.status === "fulfilled" && !telRes.value.error) {
         setTelemetry(telRes.value);
@@ -163,7 +170,7 @@ export default function DashboardPage() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [beginRequest]);
 
   React.useEffect(() => {
     fetchData();
