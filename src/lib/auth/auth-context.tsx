@@ -30,6 +30,8 @@ export interface AuthContextType {
   user: User | null;
   admin: AdminRole | null;
   isLoading: boolean;
+  /** True when the session could not be checked because the backend is unreachable. */
+  isUnavailable: boolean;
   login: (credentials: { identifier: string; password: string }) => Promise<{
     success: boolean;
     twoFactorRequired?: boolean;
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [admin, setAdmin] = useState<AdminRole | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUnavailable, setIsUnavailable] = useState(false);
   const router = useRouter();
 
   const refresh = useCallback(async () => {
@@ -58,15 +61,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setUser(data.user || null);
-        setAdmin(data.admin || null);
+        // HQ is admin-only: a session without an admin role is treated as signed out
+        const nextAdmin = data.admin || null;
+        setUser(nextAdmin ? data.user || null : null);
+        setAdmin(nextAdmin);
+        setIsUnavailable(false);
+      } else if (res.status === 503) {
+        // Backend unreachable: keep current state rather than signing the user out
+        setIsUnavailable(true);
       } else {
         setUser(null);
         setAdmin(null);
+        setIsUnavailable(false);
       }
     } catch {
-      setUser(null);
-      setAdmin(null);
+      setIsUnavailable(true);
     } finally {
       setIsLoading(false);
     }
@@ -158,6 +167,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setAdmin(null);
       router.push("/login", { transitionTypes: ["nav-back"] });
+      // Drop cached server-rendered pages from the signed-in session
+      router.refresh();
     }
   }, [router]);
 
@@ -165,8 +176,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (perm: string): boolean => {
       if (!admin) return false;
       if (admin.is_superadmin) return true;
-      return (
-        admin.permissions.includes("*") || admin.permissions.includes(perm)
+      // Mirror the backend's matching rules, including "category:*" wildcards
+      return admin.permissions.some(
+        (p) =>
+          p === "*" ||
+          p === perm ||
+          (p.endsWith(":*") && perm.startsWith(p.slice(0, -1))),
       );
     },
     [admin],
@@ -177,13 +192,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       admin,
       isLoading,
+      isUnavailable,
       login,
       verify2FA,
       logout,
       refresh,
       hasPermission,
     }),
-    [user, admin, isLoading, login, verify2FA, logout, refresh, hasPermission],
+    [
+      user,
+      admin,
+      isLoading,
+      isUnavailable,
+      login,
+      verify2FA,
+      logout,
+      refresh,
+      hasPermission,
+    ],
   );
 
   return (
