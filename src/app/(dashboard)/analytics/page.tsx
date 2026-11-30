@@ -48,6 +48,10 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  isAbortError,
+  useAbortableRequest,
+} from "@/hooks/use-abortable-request";
+import {
   Table,
   TableBody,
   TableCell,
@@ -154,20 +158,25 @@ export default function AnalyticsPage() {
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
 
+  const beginRequest = useAbortableRequest();
+
   const fetchStats = React.useCallback(
     async (showToast = false) => {
+      const signal = beginRequest();
       try {
         if (showToast) setIsRefreshing(true);
         const res = await fetch(
           `/api/analytics?period=${encodeURIComponent(
             period,
           )}&site=${encodeURIComponent(selectedSite)}`,
+          { signal },
         );
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const json = await res.json();
         setData(json);
         if (showToast) toast.success("Analytics metrics updated");
       } catch (err) {
+        if (isAbortError(err)) return;
         console.error("Failed to fetch analytics:", err);
         toast.error(
           err instanceof Error ? err.message : "Failed to load analytics",
@@ -177,7 +186,7 @@ export default function AnalyticsPage() {
         setIsRefreshing(false);
       }
     },
-    [period, selectedSite],
+    [period, selectedSite, beginRequest],
   );
 
   React.useEffect(() => {
