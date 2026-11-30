@@ -48,10 +48,6 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  isAbortError,
-  useAbortableRequest,
-} from "@/hooks/use-abortable-request";
-import {
   Table,
   TableBody,
   TableCell,
@@ -59,6 +55,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  isAbortError,
+  useAbortableRequest,
+} from "@/hooks/use-abortable-request";
 import {
   buildContinuousTrend,
   type NormalizedTrendPoint,
