@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth/auth-context";
+import { safeRedirectPath } from "@/lib/auth/redirect";
 
 const loginSchema = z.object({
   identifier: z.string().min(1, "Username or email is required"),
@@ -99,7 +100,7 @@ function LoginForm() {
         description: "Welcome back, Administrator.",
       });
 
-      const destination = searchParams.get("from") || "/";
+      const destination = safeRedirectPath(searchParams.get("from"));
       router.push(destination, { transitionTypes: ["nav-forward"] });
     } catch {
       toast.error("Error", {
@@ -145,7 +146,7 @@ function LoginForm() {
         description: "Two-factor verification confirmed. Welcome back!",
       });
 
-      const destination = searchParams.get("from") || "/";
+      const destination = safeRedirectPath(searchParams.get("from"));
       router.push(destination, { transitionTypes: ["nav-forward"] });
     } catch {
       toast.error("Error", {
