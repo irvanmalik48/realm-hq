@@ -186,6 +186,15 @@ export function VisitorGlobe({
     setIsAutoSpinning(false);
   }, []);
 
+  // The render loop reads these through refs so new poll data or a spin toggle
+  // does not tear down and recreate the WebGL context.
+  const countryStatsRef = React.useRef(countryStats);
+  const isAutoSpinningRef = React.useRef(isAutoSpinning);
+  React.useEffect(() => {
+    countryStatsRef.current = countryStats;
+    isAutoSpinningRef.current = isAutoSpinning;
+  }, [countryStats, isAutoSpinning]);
+
   // WebGL 3D Globe initialization and render loop via cobe
   React.useEffect(() => {
     const canvas = canvasRef.current;
@@ -237,13 +246,14 @@ export function VisitorGlobe({
           phiRef.current += dPhi * 0.08;
           thetaRef.current += dTheta * 0.08;
         }
-      } else if (isAutoSpinning && !isDraggingRef.current) {
+      } else if (isAutoSpinningRef.current && !isDraggingRef.current) {
         phiRef.current += 0.004;
       }
 
       // Synchronize DOM overlay pulsing point beacon coordinates in 60fps loop
-      for (let idx = 0; idx < countryStats.length; idx++) {
-        const stat = countryStats[idx];
+      const stats = countryStatsRef.current;
+      for (let idx = 0; idx < stats.length; idx++) {
+        const stat = stats[idx];
         const coords = COUNTRY_COORDINATES[stat.country_code.toUpperCase()];
         if (!coords) continue;
 
@@ -285,7 +295,7 @@ export function VisitorGlobe({
       if (animFrameId) cancelAnimationFrame(animFrameId);
       globe.destroy();
     };
-  }, [countryStats, isAutoSpinning]);
+  }, []);
 
   // Pointer drag event handlers for rotating the globe
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
