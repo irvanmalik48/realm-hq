@@ -58,6 +58,8 @@ export async function POST(req: NextRequest) {
         "X-Site": siteDomain,
       },
       body: JSON.stringify(payload),
+      // Bound how long a slow backend can hold this request and its socket.
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!forwardRes.ok) {
@@ -107,6 +109,8 @@ export async function GET(req: NextRequest) {
     );
 
     if (!res.ok) {
+      // Release the upstream connection; an unread body keeps the socket busy until GC.
+      await res.body?.cancel().catch(() => {});
       return NextResponse.json(
         { error: "Failed to fetch analytics stats from api" },
         { status: res.status, headers: corsHeaders },
