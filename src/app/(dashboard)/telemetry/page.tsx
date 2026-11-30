@@ -33,6 +33,10 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  isAbortError,
+  useAbortableRequest,
+} from "@/hooks/use-abortable-request";
 import { Switch } from "@/components/ui/switch";
 
 interface CPUStats {
@@ -147,19 +151,23 @@ export default function TelemetryPage() {
     });
   }, []);
 
+  const beginRequest = useAbortableRequest();
+
   const fetchTelemetry = React.useCallback(async () => {
+    const signal = beginRequest();
     try {
-      const res = await fetch("/api/telemetry");
+      const res = await fetch("/api/telemetry", { signal });
       const json: TelemetryResponse = await res.json();
       if (!res.ok) throw new Error("Failed to fetch");
       processSnapshot(json);
-    } catch {
+    } catch (err) {
+      if (isAbortError(err)) return;
       toast.error("Telemetry fetch failed");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [processSnapshot]);
+  }, [processSnapshot, beginRequest]);
 
   // Handle SSE streaming or fallback polling
   React.useEffect(() => {
