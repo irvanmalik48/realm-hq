@@ -33,11 +33,11 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   isAbortError,
   useAbortableRequest,
 } from "@/hooks/use-abortable-request";
-import { Switch } from "@/components/ui/switch";
 
 interface CPUStats {
   usage_percent?: number;
