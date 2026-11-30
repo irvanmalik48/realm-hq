@@ -1,20 +1,52 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { env } from "@/env";
+import { getApiBase } from "@/lib/auth/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 
+/**
+ * Hands the browser a short-lived, upload-only token for direct uploads to the backend
+ * (bypassing the serverless body limit). The HttpOnly session token itself never reaches JS.
+ */
 export async function GET(req: NextRequest) {
   const auth = requireAuth(req);
   if (auth.error) return auth.error;
 
-  const backendUrl =
-    env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    (process.env.NODE_ENV === "development"
-      ? "http://localhost:8080"
-      : "https://api.irvanma.eu.org");
+  const apiBase = getApiBase();
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase}/v1/auth/upload-token`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Storage service is temporarily unavailable." },
+      { status: 503 },
+    );
+  }
 
-  return NextResponse.json({
-    token: auth.token,
-    uploadUrl: `${backendUrl.replace(/\/+$/, "")}/v1/storage/upload`,
-  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.token) {
+    return NextResponse.json(
+      { error: data?.error || "Could not authorize upload" },
+      { status: res.status || 500 },
+    );
+  }
+
+  const publicBase = (process.env.NEXT_PUBLIC_API_URL || apiBase).replace(
+    /\/+$/,
+    "",
+  );
+
+  return NextResponse.json(
+    {
+      token: data.token,
+      expiresIn: data.expires_in,
+      uploadUrl: `${publicBase}/v1/storage/upload`,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
