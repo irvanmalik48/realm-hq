@@ -31,6 +31,8 @@ type UploadCompleteCallback = (item: UploadQueueItem) => void;
 class UploadQueueManager {
   private items: UploadQueueItem[] = [];
   private concurrency = 2;
+  // Completed items are pruned past this count so their File blobs can be garbage collected.
+  private maxRetainedCompleted = 25;
   private activeUploads = 0;
   private listeners: Set<QueueListener> = new Set();
   private onCompleteCallbacks: Set<UploadCompleteCallback> = new Set();
@@ -121,6 +123,19 @@ class UploadQueueManager {
     this.notify();
   }
 
+  // Drop the XHR (and its response buffer) once a request has settled.
+  private releaseRequest(item: UploadQueueItem): void {
+    item.xhr = undefined;
+  }
+
+  private pruneCompleted(): void {
+    const completed = this.items.filter((i) => i.status === "completed");
+    const excess = completed.length - this.maxRetainedCompleted;
+    if (excess <= 0) return;
+    const drop = new Set(completed.slice(0, excess).map((i) => i.id));
+    this.items = this.items.filter((i) => !drop.has(i.id));
+  }
+
   private notify(): void {
     const snapshot = this.getItems();
     for (const listener of this.listeners) {
@@ -172,6 +187,7 @@ class UploadQueueManager {
 
     xhr.onload = () => {
       this.activeUploads = Math.max(0, this.activeUploads - 1);
+      this.releaseRequest(item);
       if (xhr.status >= 200 && xhr.status < 300) {
         item.status = "completed";
         item.progress = 100;
@@ -184,6 +200,7 @@ class UploadQueueManager {
         for (const cb of this.onCompleteCallbacks) {
           cb(item);
         }
+        this.pruneCompleted();
       } else {
         item.status = "error";
         try {
@@ -199,6 +216,7 @@ class UploadQueueManager {
 
     xhr.onerror = () => {
       this.activeUploads = Math.max(0, this.activeUploads - 1);
+      this.releaseRequest(item);
       item.status = "error";
       item.error = "Network connection failed";
       this.notify();
@@ -206,6 +224,7 @@ class UploadQueueManager {
     };
 
     xhr.onabort = () => {
+      this.releaseRequest(item);
       item.status = "cancelled";
       this.notify();
     };
