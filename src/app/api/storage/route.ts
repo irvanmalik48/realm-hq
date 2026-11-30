@@ -7,6 +7,9 @@ import {
 } from "@/lib/grpc/client";
 import { formatGrpcError } from "@/lib/grpc/errors";
 
+// Uploads carry the whole file in one unary call, so allow longer than the default deadline.
+const UPLOAD_TIMEOUT_MS = 120_000;
+
 export async function GET(req: NextRequest) {
   try {
     const auth = requireAuth(req);
@@ -151,6 +154,7 @@ export async function POST(req: NextRequest) {
         data: buffer,
       },
       metadata,
+      UPLOAD_TIMEOUT_MS,
     );
 
     return NextResponse.json(data);
