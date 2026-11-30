@@ -22,7 +22,6 @@ import {
   YAxis,
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
-import { useAbortableRequest } from "@/hooks/use-abortable-request";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -31,6 +30,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useAbortableRequest } from "@/hooks/use-abortable-request";
 import {
   buildContinuousTrend,
   type NormalizedTrendPoint,
