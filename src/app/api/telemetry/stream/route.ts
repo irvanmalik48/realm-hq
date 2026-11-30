@@ -6,6 +6,10 @@ import {
   promisifyUnary,
 } from "@/lib/grpc/client";
 
+const SNAPSHOT_INTERVAL_MS = 1000;
+// Bound each connection; EventSource reconnects automatically.
+const MAX_STREAM_LIFETIME_MS = 15 * 60 * 1000;
+
 export async function GET(req: NextRequest) {
   const auth = requireAuth(req);
   if (auth.error) return auth.error;
@@ -14,11 +18,36 @@ export async function GET(req: NextRequest) {
   const metadata = createMetadata({ token: auth.token });
 
   const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      let isClosed = false;
+  let stop: () => void = () => {};
 
-      const sendSnapshot = async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      let isClosed = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const lifetimeTimer = setTimeout(() => stop(), MAX_STREAM_LIFETIME_MS);
+
+      const enqueue = (chunk: string) => {
+        if (isClosed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          stop();
+        }
+      };
+
+      stop = () => {
+        if (isClosed) return;
+        isClosed = true;
+        if (timer) clearTimeout(timer);
+        clearTimeout(lifetimeTimer);
+        req.signal.removeEventListener("abort", stop);
+        try {
+          controller.close();
+        } catch {}
+      };
+
+      // Chain timeouts instead of setInterval so a slow gRPC call never overlaps the next one.
+      const tick = async () => {
         if (isClosed) return;
         try {
           const data = await promisifyUnary(
@@ -27,31 +56,25 @@ export async function GET(req: NextRequest) {
             {},
             metadata,
           );
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify(data)}\n\n`),
-          );
+          enqueue(`data: ${JSON.stringify(data)}\n\n`);
         } catch (err: unknown) {
           const msg =
             err instanceof Error ? err.message : "Error fetching telemetry";
-          controller.enqueue(
-            encoder.encode(
-              `event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`,
-            ),
-          );
+          enqueue(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`);
         }
+        if (!isClosed) timer = setTimeout(tick, SNAPSHOT_INTERVAL_MS);
       };
 
-      await sendSnapshot();
-
-      const intervalId = setInterval(sendSnapshot, 1000);
-
-      req.signal.addEventListener("abort", () => {
-        isClosed = true;
-        clearInterval(intervalId);
-        try {
-          controller.close();
-        } catch {}
-      });
+      // Register before the first await so an early disconnect is never missed.
+      if (req.signal.aborted) {
+        stop();
+        return;
+      }
+      req.signal.addEventListener("abort", stop);
+      void tick();
+    },
+    cancel() {
+      stop();
     },
   });
 
