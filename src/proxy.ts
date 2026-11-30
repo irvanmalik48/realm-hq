@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+// Optimistic routing only: this checks that a session cookie exists, not that it is valid.
+// Every /api route forwards the token to realm-api, which validates the session server-side,
+// and DashboardShell sends users back to /login once /api/auth/me rejects the session
+// (that route also clears the stale cookie, so the /login redirect below cannot loop).
 export function middleware(request: NextRequest) {
   const token = request.cookies.get("realm_auth_token")?.value;
   const isLoginPage = request.nextUrl.pathname === "/login";
