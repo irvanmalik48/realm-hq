@@ -1,8 +1,4 @@
-import { NextResponse } from "next/server";
 import { env } from "@/env";
-
-export const SESSION_COOKIE = "realm_auth_token";
-export const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
 
 /** Base URL of the realm-api REST server, used for server-to-server calls. */
 export function getApiBase(): string {
@@ -16,112 +12,56 @@ export function getApiBase(): string {
   return base.replace(/\/+$/, "");
 }
 
-export interface AdminRole {
-  id: string;
-  is_superadmin: boolean;
-  permissions: string[];
-}
+/** The OIDC client id rules are compiled for. */
+export const HQ_CLIENT_ID = env.HQ_CLIENT_ID;
 
 export type SessionLookup =
-  | { status: "ok"; user: Record<string, unknown>; admin: AdminRole | null }
+  | { status: "ok"; user: Record<string, unknown>; rules: unknown[] }
   | { status: "unauthenticated" }
   | { status: "unavailable" };
 
+async function getJSON(
+  path: string,
+  token: string,
+): Promise<{ status: number; body: Record<string, unknown> | null } | null> {
+  try {
+    const res = await fetch(`${getApiBase()}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      cache: "no-store",
+    });
+    const body = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    return { status: res.status, body };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Resolves the user and admin role behind a session token from the backend.
- * "unauthenticated" means the backend rejected the token; "unavailable" means
- * the backend could not be reached and the session should be left alone.
+ * Resolves the user behind an access token and the CASL rules realm-api compiled for
+ * them in HQ. "unauthenticated" means the backend rejected the token; "unavailable"
+ * means it could not be reached and the session should be left alone.
  */
 export async function lookupSession(token: string): Promise<SessionLookup> {
-  let res: Response;
-  try {
-    res = await fetch(`${getApiBase()}/v1/auth/me`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      cache: "no-store",
-    });
-  } catch {
+  const [me, ability] = await Promise.all([
+    getJSON("/v1/auth/me", token),
+    getJSON(
+      `/v1/authz/ability?client_id=${encodeURIComponent(HQ_CLIENT_ID)}`,
+      token,
+    ),
+  ]);
+  if (!me || !ability) return { status: "unavailable" };
+  if ([401, 403, 404].includes(me.status)) return { status: "unauthenticated" };
+  if (me.status !== 200 || ability.status !== 200) {
     return { status: "unavailable" };
   }
-
-  if (res.status === 401 || res.status === 403 || res.status === 404) {
-    return { status: "unauthenticated" };
-  }
-  if (!res.ok) {
-    return { status: "unavailable" };
-  }
-
-  const data = await res.json().catch(() => null);
-  if (!data?.user) {
-    return { status: "unauthenticated" };
-  }
-  return { status: "ok", user: data.user, admin: data.admin ?? null };
-}
-
-/** Revokes the session server-side. Errors are ignored: the cookie is cleared regardless. */
-export async function revokeSession(token: string): Promise<void> {
-  try {
-    await fetch(`${getApiBase()}/v1/auth/logout`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      cache: "no-store",
-    });
-  } catch {
-    // Backend unreachable; the cookie is still removed locally
-  }
-}
-
-export function setSessionCookie(res: NextResponse, token: string): void {
-  res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
-}
-
-export function clearSessionCookie(res: NextResponse): void {
-  res.cookies.set(SESSION_COOKIE, "", {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
-}
-
-/**
- * Finishes an HQ sign-in: only accounts the backend reports as administrators get a session cookie.
- * Non-admin tokens are revoked immediately so they do not linger.
- */
-export async function completeAdminLogin(
-  token: string,
-  message: string,
-): Promise<NextResponse> {
-  const session = await lookupSession(token);
-  if (session.status === "unavailable") {
-    return NextResponse.json(
-      { error: "Authentication service is temporarily unavailable." },
-      { status: 503 },
-    );
-  }
-  if (session.status !== "ok" || !session.admin) {
-    await revokeSession(token);
-    return NextResponse.json(
-      {
-        error:
-          "Access Denied: This account is not an authorized HQ administrator.",
-      },
-      { status: 403 },
-    );
-  }
-
-  const res = NextResponse.json({
-    status: "success",
-    message,
-    user: session.user,
-    admin: session.admin,
-  });
-  setSessionCookie(res, token);
-  return res;
+  const user = me.body?.user as Record<string, unknown> | undefined;
+  if (!user) return { status: "unauthenticated" };
+  return {
+    status: "ok",
+    user,
+    rules: Array.isArray(ability.body?.rules) ? ability.body.rules : [],
+  };
 }
