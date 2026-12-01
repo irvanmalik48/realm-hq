@@ -1,33 +1,85 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
+import { refreshSession } from "@/lib/auth/oidc";
+import {
+  ACCESS_COOKIE,
+  accessCookieMaxAge,
+  cookieOptions,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  type Session,
+  seal,
+  unseal,
+} from "@/lib/auth/session";
 
-// Optimistic routing only: this checks that a session cookie exists, not that it is valid.
-// Every /api route forwards the token to realm-api, which validates the session server-side,
-// and DashboardShell sends users back to /login once /api/auth/me rejects the session
-// (that route also clears the stale cookie, so the /login redirect below cannot loop).
-export function middleware(request: NextRequest) {
-  const token = request.cookies.get("realm_auth_token")?.value;
-  const isLoginPage = request.nextUrl.pathname === "/login";
+const REFRESH_MARGIN_MS = 60_000;
 
-  if (!token && !isLoginPage) {
-    const loginUrl = new URL("/login", request.url);
-    if (request.nextUrl.pathname !== "/") {
-      loginUrl.searchParams.set("from", request.nextUrl.pathname);
-    }
-    return NextResponse.redirect(loginUrl);
+function signedOut(request: NextRequest) {
+  // API routes decide for themselves (a few are public); they just get no token.
+  const isApi = request.nextUrl.pathname.startsWith("/api/");
+  if (isApi) {
+    request.cookies.delete(ACCESS_COOKIE);
+    const passthrough = NextResponse.next({
+      request: { headers: request.headers },
+    });
+    passthrough.cookies.delete(ACCESS_COOKIE);
+    return passthrough;
   }
-
-  if (token && isLoginPage) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  return NextResponse.next();
+  const response = NextResponse.redirect(
+    new URL(
+      `/auth/sign-in?returnTo=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`,
+      request.url,
+    ),
+  );
+  response.cookies.delete(SESSION_COOKIE);
+  response.cookies.delete(ACCESS_COOKIE);
+  return response;
 }
 
-export const proxy = middleware;
+// Every page needs a session; API routes check theirs themselves. The proxy refreshes the access token before
+// it expires and keeps the "realm_auth_token" cookie, which API routes forward to
+// realm-api, equal to the session's current access token. realm-api still decides
+// what the token may do.
+export async function proxy(request: NextRequest) {
+  const session = await unseal<Session>(
+    request.cookies.get(SESSION_COOKIE)?.value,
+  );
+  if (!session) return signedOut(request);
+
+  let current = session;
+  let sealed: string | null = null;
+  if (session.accessTokenExpiresAt - Date.now() <= REFRESH_MARGIN_MS) {
+    const refreshed = await refreshSession(session);
+    if (!refreshed) return signedOut(request);
+    current = refreshed;
+    sealed = await seal(refreshed, SESSION_MAX_AGE);
+    request.cookies.set(SESSION_COOKIE, sealed);
+  }
+
+  const mirrored = request.cookies.get(ACCESS_COOKIE)?.value;
+  if (mirrored !== current.accessToken) {
+    request.cookies.set(ACCESS_COOKIE, current.accessToken);
+  }
+
+  const response = NextResponse.next({ request: { headers: request.headers } });
+  if (sealed) {
+    response.cookies.set(
+      SESSION_COOKIE,
+      sealed,
+      cookieOptions(SESSION_MAX_AGE),
+    );
+  }
+  if (sealed || mirrored !== current.accessToken) {
+    response.cookies.set(
+      ACCESS_COOKIE,
+      current.accessToken,
+      cookieOptions(accessCookieMaxAge(current)),
+    );
+  }
+  return response;
+}
 
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webmanifest)$).*)",
+    "/((?!auth/|login|_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|webmanifest)$).*)",
   ],
 };
