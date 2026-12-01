@@ -1,29 +1,48 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import * as React from "react";
+import { AuthCard } from "@/components/auth/auth-card";
 import { AppFooter } from "@/components/layout/app-footer";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth/auth-context";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
-  const { user, admin, isLoading, isUnavailable, refresh } = useAuth();
-  const router = useRouter();
-  const signedOut = !isLoading && !isUnavailable && (!user || !admin);
+  const {
+    user,
+    admin,
+    isLoading,
+    isUnavailable,
+    isSignedOut,
+    refresh,
+    logout,
+  } = useAuth();
 
-  // The proxy only checks that a cookie exists; the backend decides whether the session is valid.
-  // When it is not (expired, revoked, not an admin), leave the dashboard instead of showing a blank page.
+  // realm-api rejected the session (revoked, expired): sign in again. A full navigation
+  // is used because sign-in leaves the app for Realm Accounts.
   React.useEffect(() => {
-    if (!signedOut) return;
-    const pathname = window.location.pathname;
-    const from =
-      pathname && pathname !== "/"
-        ? `?from=${encodeURIComponent(pathname)}`
-        : "";
-    router.replace(`/login${from}`);
-  }, [signedOut, router]);
+    if (isLoading || isUnavailable || !isSignedOut) return;
+    const pathname = window.location.pathname + window.location.search;
+    window.location.assign(
+      `/auth/sign-in?returnTo=${encodeURIComponent(pathname || "/")}`,
+    );
+  }, [isLoading, isUnavailable, isSignedOut]);
+
+  // Signed in, but nothing in the user's rules grants HQ.
+  if (!isLoading && user && !admin) {
+    return (
+      <AuthCard
+        title="No access to HQ"
+        description={`You're signed in as @${user.username}, but your account has no HQ permissions. Ask a Realm administrator to grant them in Realm Accounts.`}
+      >
+        <Button variant="outline" className="w-full" onClick={logout}>
+          Sign out
+        </Button>
+      </AuthCard>
+    );
+  }
 
   if (isUnavailable && !user) {
     return (
