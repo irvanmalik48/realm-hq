@@ -21,12 +21,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   } = useAuth();
 
   // realm-api rejected the session (revoked, expired): sign in again. A full navigation
-  // is used because sign-in leaves the app for Realm Accounts.
+  // goes to /login, which shows the redirect screen before leaving for Realm Accounts.
   React.useEffect(() => {
     if (isLoading || isUnavailable || !isSignedOut) return;
     const pathname = window.location.pathname + window.location.search;
     window.location.assign(
-      `/auth/sign-in?returnTo=${encodeURIComponent(pathname || "/")}`,
+      `/login?from=${encodeURIComponent(pathname || "/")}`,
     );
   }, [isLoading, isUnavailable, isSignedOut]);
 
