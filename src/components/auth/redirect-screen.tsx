@@ -1,16 +1,26 @@
 "use client";
 
 import { ArrowRight, Command, KeyRound, Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+
+const DELAY_MS = 700;
 
 /**
  * Full-page "taking you to Realm Accounts" screen. It forwards on its own after a
  * moment; the link is there for anyone whose browser blocks scripts.
  */
 export function RedirectScreen({ href }: { href: string }) {
+  const [started, setStarted] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => window.location.replace(href), 700);
-    return () => window.clearTimeout(timer);
+    const frame = window.requestAnimationFrame(() => setStarted(true));
+    const timer = window.setTimeout(
+      () => window.location.replace(href),
+      DELAY_MS,
+    );
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [href]);
 
   return (
@@ -47,6 +57,16 @@ export function RedirectScreen({ href }: { href: string }) {
             Taking you to Realm Accounts. Sign in once there and every Realm app
             knows it&apos;s you.
           </p>
+        </div>
+
+        <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] ease-out"
+            style={{
+              width: started ? "100%" : "0%",
+              transitionDuration: `${DELAY_MS}ms`,
+            }}
+          />
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
