@@ -21,7 +21,7 @@ async function SignedOutCard({ searchParams }: { searchParams: SearchParams }) {
       }
     >
       <Link
-        href="/auth/sign-in"
+        href="/login"
         prefetch={false}
         className={buttonVariants({ className: "w-full" })}
       >
