@@ -11,7 +11,9 @@ The administrative command centre and management dashboard for the Realm platfor
 - Post Management & Editor: Full article management with live preview, word count, estimated reading time, tag organization, and instant on-demand ISR revalidation.
 - Comments & Reactions Moderation: Review user comments, pin key discussions, revise content, remove spam, and monitor emoji reaction counters.
 - Pastes Moderation: Inspect, search, and manage code snippets and text pastes created across the platform.
-- Two-Factor Authentication (2FA): Native RFC 6238 TOTP authentication with QR code scanner setup, verification challenges, and 8 emergency backup recovery codes.
+- Single Sign-On: Sign-in happens at Realm Accounts (realm-portal) through realm-api's OpenID Connect provider, with password, Google or GitHub and the account's 2FA. HQ keeps its tokens in an encrypted HttpOnly cookie and refreshes them automatically; signing out ends the session in every Realm app.
+- CASL Permissions: What each staff member sees and can do comes from the CASL rules realm-api compiles for HQ, managed in Realm Accounts. Users without HQ permissions get a "No access" screen.
+- Two-Factor Authentication (2FA): Native RFC 6238 TOTP setup with QR code scanner and 8 emergency backup recovery codes; the code is asked for at sign-in.
 - Real-Time Hardware Telemetry: Live gauges and historical charts tracking CPU utilization, core clock frequencies, memory usage, and database connection pool health.
 - API Token Management: Generate programmatic access tokens with fine-grained permission scopes, inspect active tokens, and revoke credentials instantly.
 - Administrator Accounts: Role-based access control, administrator invitations, and individual permission assignment.
@@ -56,6 +58,15 @@ Key settings to review:
 - `GRPC_API_URL`: Address of the backend gRPC server (for example, `127.0.0.1:50051`).
 - `API_TOKEN`: An administrative API token created via `cmd/token` in `realm-api`.
 - `NEXT_PUBLIC_API_URL`: HTTP REST address of `realm-api` for direct file uploads, avatar assets, and browser requests (for example, `http://localhost:8080`).
+- `HQ_CLIENT_SECRET` and `SESSION_SECRET`: sign-in through realm-api. Register HQ there first (`-dev` allows the `http://localhost` redirect):
+
+  ```bash
+  go run ./cmd/token oidc-client-create -id realm-hq -name "Realm HQ" \
+    -redirect http://localhost:3000/auth/callback \
+    -post-logout-redirect http://localhost:3000/auth/signed-out -first-party -dev
+  ```
+
+  realm-portal must also be running, since it renders the sign-in screens.
 
 ### 4. Start the development server
 
@@ -79,6 +90,10 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `GRPC_API_URL` | Internal gRPC address of `realm-api` (for example, `api.irvanma.eu.org:443`) |
 | `API_TOKEN` | Administrative API token used to authenticate gRPC requests |
 | `SUPERADMIN_EMAILS` | Comma-separated list of emails granted initial superadmin access |
+| `OIDC_ISSUER` | realm-api base URL used as the OpenID Connect issuer (defaults to the API URL) |
+| `HQ_CLIENT_ID` | OIDC client id registered in realm-api (default `realm-hq`) |
+| `HQ_CLIENT_SECRET` | Secret printed by `oidc-client-create` for that client |
+| `SESSION_SECRET` | 64 hex characters (`openssl rand -hex 32`) that encrypt the session cookie |
 | `REVALIDATION_SECRET` | Shared secret between HQ and blog for cache purges |
 
 ---
