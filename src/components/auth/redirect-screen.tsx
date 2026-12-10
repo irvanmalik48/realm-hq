@@ -25,15 +25,6 @@ export function RedirectScreen({ href }: { href: string }) {
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-background p-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_top_right] from-primary/15 via-transparent to-transparent"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_75%)]"
-      />
-
       <div className="flex w-full max-w-sm flex-col items-center gap-8 text-center animate-in fade-in zoom-in-95 duration-500">
         <div className="flex items-center gap-3">
           <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20 ring-1 ring-white/10">
