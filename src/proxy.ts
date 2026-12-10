@@ -26,7 +26,7 @@ function signedOut(request: NextRequest) {
   }
   const response = NextResponse.redirect(
     new URL(
-      `/auth/sign-in?returnTo=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`,
+      `/login?from=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`,
       request.url,
     ),
   );
