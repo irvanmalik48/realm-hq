@@ -18,6 +18,10 @@ In your **Vercel Project Settings** &rarr; **Environment Variables**, configure 
 | `API_TOKEN` | `realm_tok_...` | Admin service token generated via `realm-api` |
 | `SUPERADMIN_EMAILS` | `admin@example.com` | Comma-separated superadmin emails |
 | `REVALIDATION_SECRET` | *(random 32-byte hex)* | Shared secret between HQ and blog for instant cache purges |
+| `OIDC_ISSUER` | `https://api.irvanma.eu.org` | realm-api, which is the OpenID Connect provider |
+| `HQ_CLIENT_ID` | `realm-hq` | OIDC client id registered in realm-api |
+| `HQ_CLIENT_SECRET` | *(printed by `oidc-client-create`)* | Client secret for sign-in |
+| `SESSION_SECRET` | *(random 32-byte hex, unique to HQ)* | Encrypts HQ's session cookie |
 | `NODE_ENV` | `production` | Node production mode |
 
 > [!NOTE]
@@ -59,22 +63,30 @@ Restart the `realm-api` server so the CORS middleware accepts requests from HQ.
 
 ---
 
-## 4. Two-Factor Authentication (2FA)
+## 4. Single Sign-On and Two-Factor Authentication
 
-Realm HQ includes native **RFC 6238 TOTP Two-Factor Authentication**:
+HQ signs in through realm-api's OpenID Connect provider, and the screens are served by Realm Accounts (`realm-portal`, `https://accounts.irvanma.eu.org`).
 
-1. **Activating 2FA on your Admin Account**:
-   - Log into Realm HQ with your credentials.
-   - Click the **Shield / 2FA** button in the sidebar footer (or in **Administrators** toolbar).
+1. **Register HQ in realm-api** (on the server running the API):
+   ```bash
+   docker compose exec api /app/token oidc-client-create -id realm-hq -name "Realm HQ" \
+     -redirect https://hq.irvanma.eu.org/auth/callback \
+     -post-logout-redirect https://hq.irvanma.eu.org/auth/signed-out -first-party
+   ```
+   Put the printed secret in `HQ_CLIENT_SECRET`. realm-api must run with `OIDC_ISSUER`, `OIDC_SECRET`, `PORTAL_URL` and `PORTAL_CLIENT_ID` set.
+
+2. **Signing In**:
+   - Opening HQ (or an old `/login` link) sends you to Realm Accounts.
+   - Sign in with your password, Google or GitHub. Accounts with 2FA are asked for their 6-digit code (or a recovery code) next.
+   - You return to HQ signed in; other Realm apps sign you in without asking again. **Sign out** ends the session everywhere.
+
+3. **Access**: HQ shows what your CASL rules allow. Existing administrators keep their permissions (the legacy admin list is mirrored into roles); manage everything else under **Access control** in Realm Accounts.
+
+4. **Activating 2FA on your Account**:
+   - In HQ, click the **Shield / 2FA** button in the sidebar footer.
    - Scan the QR code using Google Authenticator, 1Password, Bitwarden, or Apple Passwords (or manually enter the Base32 secret key).
    - Enter the 6-digit confirmation code and click **Verify & Enable 2FA**.
    - **Important**: Save the **8 emergency backup recovery codes** displayed. Each recovery code can be used once if you lose your phone or authenticator app.
-
-2. **Signing In with 2FA**:
-   - Enter your email/username and password on `/login`.
-   - The login card smoothly transitions to the 2FA challenge screen.
-   - Enter your 6-digit passcode (or click *"Use emergency recovery code instead"*).
-   - Once verified, a 7-day PASETO session token is issued and stored in an HTTP-only secure cookie.
 
 ---
 
@@ -106,9 +118,9 @@ Before announcing the deployment:
 - [ ] Vercel build succeeds without errors (`pnpm run build`).
 - [ ] TypeScript check passes with zero diagnostics (`pnpm exec tsc --noEmit`).
 - [ ] Biome linter check passes (`pnpm run lint`).
-- [ ] Visit `https://hq.irvanma.eu.org/login` and verify page loads with HTTPS.
-- [ ] Log in with your admin credentials.
-- [ ] Verify 2FA prompt appears (if 2FA is active on the account).
+- [ ] Visit `https://hq.irvanma.eu.org` and verify it redirects to `https://accounts.irvanma.eu.org` to sign in.
+- [ ] Sign in with your admin credentials and confirm you land back on HQ.
+- [ ] Verify the 2FA prompt appears (if 2FA is active on the account).
 - [ ] Check **Posts** dashboard: Ensure all articles load from `https://api.irvanma.eu.org`.
 - [ ] Check **Comments Moderation**: Confirm real database comments are loaded.
 - [ ] Check **Analytics**: Verify live 24h page view graph displays real data.
