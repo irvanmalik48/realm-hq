@@ -1,4 +1,4 @@
-export interface OAuthAccountDTO {
+interface OAuthAccountDTO {
   provider: string;
   email?: string;
   avatar_url?: string;
