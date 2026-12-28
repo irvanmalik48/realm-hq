@@ -93,6 +93,9 @@ import {
   getPermissionLabel,
   PERMISSION_CATEGORIES,
 } from "@/lib/auth/permissions";
+import { requestDelete, runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 interface AdminUserRecord {
   id: string;
@@ -333,23 +336,19 @@ function AdminsContent() {
   }, [admins, roleFilter, globalFilter]);
 
   const handleBulkRevoke = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter((item) => item && !item.is_superadmin);
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original)
+      .filter((item) => !item.is_superadmin);
 
     if (!selectedItems.length) return;
 
     setIsBulkRevoking(true);
     try {
-      await Promise.all(
-        selectedItems.map((item) =>
-          fetch(`/api/admins?admin_id=${item.id}`, { method: "DELETE" }),
-        ),
-      );
-
-      toast.success(
-        `Revoked privileges for ${selectedItems.length} administrator(s)`,
+      await runBulk(
+        selectedItems,
+        (item) => requestDelete(`/api/admins?admin_id=${item.id}`),
+        (count) => `Revoked privileges for ${count} administrator(s)`,
       );
       setRowSelection({});
       setBulkRevokeOpen(false);
@@ -362,24 +361,16 @@ function AdminsContent() {
   };
 
   const handleExportSelected = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
-    const exportData = selectedItems.length > 0 ? selectedItems : filteredData;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : filteredData;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `admins-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `admins-export-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: [
         "id",
         "username",
         "full_name",
@@ -387,29 +378,19 @@ function AdminsContent() {
         "is_superadmin",
         "permissions",
         "created_at",
-      ];
-      const rows = exportData.map((item) => [
-        `"${item.id}"`,
-        `"${item.user?.username || ""}"`,
-        `"${item.user?.full_name || ""}"`,
-        `"${item.user?.email || ""}"`,
+      ],
+      toRow: (item) => [
+        item.id,
+        item.user?.username || "",
+        item.user?.full_name || "",
+        item.user?.email || "",
         item.is_superadmin ? "true" : "false",
-        `"${(item.permissions || []).join(";")}"`,
-        `"${item.created_at}"`,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `admins-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+        (item.permissions || []).join(";"),
+        item.created_at,
+      ],
+    });
     toast.success(
-      `Exported ${exportData.length} admins as ${format.toUpperCase()}`,
+      `Exported ${exported.length} admins as ${format.toUpperCase()}`,
     );
   };
 
@@ -575,8 +556,7 @@ function AdminsContent() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
-                        navigator.clipboard.writeText(item.user.email);
-                        toast.success("Admin email copied");
+                        copyText(item.user.email, "Admin email copied");
                       }}
                       className="text-xs cursor-pointer gap-2"
                     >
@@ -604,6 +584,7 @@ function AdminsContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       rowSelection,
@@ -619,7 +600,7 @@ function AdminsContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   if (!currentAdmin?.is_superadmin) {
     return (
