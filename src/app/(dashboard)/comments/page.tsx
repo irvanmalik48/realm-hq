@@ -91,6 +91,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { requestDelete, runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 interface CommentAuthor {
   id?: string;
@@ -695,8 +698,7 @@ function CommentsContent() {
   };
 
   const copyToClipboard = React.useCallback((text: string, label = "Item") => {
-    navigator.clipboard.writeText(text);
-    toast.success(`${label} copied to clipboard`);
+    copyText(text, `${label} copied to clipboard`);
   }, []);
 
   // TanStack table columns for flat table view
@@ -886,6 +888,7 @@ function CommentsContent() {
   const table = useReactTable({
     data: filteredFlatData,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       columnFilters,
@@ -902,29 +905,21 @@ function CommentsContent() {
     getFilteredRowModel: getFilteredRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   const handleBulkDelete = async () => {
     setIsBulkOperating(true);
-    const selectedRows = table.getSelectedRowModel().rows;
-    const ids = selectedRows.map((r) => r.original.id);
-    const idSet = new Set(ids);
-
-    const results = await Promise.allSettled(
-      ids.map(async (id) => {
-        const res = await fetch(`/api/comments?id=${id}`, { method: "DELETE" });
-        return res.ok;
-      }),
+    const deleted = await runBulk(
+      table.getSelectedRowModel().rows.map((row) => row.original),
+      (comment) => requestDelete(`/api/comments?id=${comment.id}`),
+      (count) => `Deleted ${count} comment(s)`,
     );
-    const successCount = results.filter(
-      (r) => r.status === "fulfilled" && r.value,
-    ).length;
+    const deletedIds = new Set(deleted.map((comment) => comment.id));
 
-    setData((prev) => prev.filter((c) => !idSet.has(c.id)));
+    setData((prev) => prev.filter((comment) => !deletedIds.has(comment.id)));
     setRowSelection({});
     setBulkDeleteOpen(false);
     setIsBulkOperating(false);
-    toast.success(`Deleted ${successCount} comments`);
   };
 
   // Export helper
@@ -932,44 +927,27 @@ function CommentsContent() {
     const exportDataset = selectedPostSlug
       ? currentPostGroup?.comments || []
       : data;
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportDataset, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `comments-${selectedPostSlug || "all"}-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `comments-${selectedPostSlug || "all"}-${Date.now()}`,
+      format,
+      data: exportDataset,
+      headers: [
         "ID",
         "Article Slug",
         "Parent ID",
         "Author",
         "Content",
         "Created At",
-      ];
-      const rows = exportDataset.map((c) => [
+      ],
+      toRow: (c) => [
         c.id,
         c.post_slug,
         c.parent_id || "",
         getAuthorName(c),
-        `"${c.content.replace(/"/g, '""')}"`,
+        c.content,
         c.created_at,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `comments-${selectedPostSlug || "all"}-${Date.now()}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+      ],
+    });
   };
 
   return (
