@@ -80,21 +80,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Environment Variables
 
-| Variable | Description |
-|---|---|
-| `NODE_ENV` | Environment mode (`development`, `production`, `test`) |
-| `NEXT_PUBLIC_SITE_NAME` | Title shown in the browser tab and application header |
-| `NEXT_PUBLIC_APP_URL` | Canonical web address of the dashboard (for example, `https://hq.irvanma.eu.org`) |
-| `NEXT_PUBLIC_API_URL` | Public HTTPS REST backend URL for client-side uploads and queries |
-| `NEXT_PUBLIC_BLOG_URL` | Web address of the main blog site for revalidation |
-| `GRPC_API_URL` | Internal gRPC address of `realm-api` (for example, `api.irvanma.eu.org:443`) |
-| `API_TOKEN` | Administrative API token used to authenticate gRPC requests |
-| `SUPERADMIN_EMAILS` | Comma-separated list of emails granted initial superadmin access |
-| `OIDC_ISSUER` | realm-api base URL used as the OpenID Connect issuer (defaults to the API URL) |
-| `HQ_CLIENT_ID` | OIDC client id registered in realm-api (default `realm-hq`) |
-| `HQ_CLIENT_SECRET` | Secret printed by `oidc-client-create` for that client |
-| `SESSION_SECRET` | 64 hex characters (`openssl rand -hex 32`) that encrypt the session cookie |
-| `REVALIDATION_SECRET` | Shared secret between HQ and blog for cache purges |
+| Variable                | Description                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV`              | Environment mode (`development`, `production`, `test`)                            |
+| `NEXT_PUBLIC_SITE_NAME` | Title shown in the browser tab and application header                             |
+| `NEXT_PUBLIC_APP_URL`   | Canonical web address of the dashboard (for example, `https://hq.irvanma.eu.org`) |
+| `NEXT_PUBLIC_API_URL`   | Public HTTPS REST backend URL for client-side uploads and queries                 |
+| `NEXT_PUBLIC_BLOG_URL`  | Web address of the main blog site for revalidation                                |
+| `GRPC_API_URL`          | Internal gRPC address of `realm-api` (for example, `api.irvanma.eu.org:443`)      |
+| `API_TOKEN`             | Administrative API token used to authenticate gRPC requests                       |
+| `SUPERADMIN_EMAILS`     | Comma-separated list of emails granted initial superadmin access                  |
+| `OIDC_ISSUER`           | realm-api base URL used as the OpenID Connect issuer (defaults to the API URL)    |
+| `HQ_CLIENT_ID`          | OIDC client id registered in realm-api (default `realm-hq`)                       |
+| `HQ_CLIENT_SECRET`      | Secret printed by `oidc-client-create` for that client                            |
+| `SESSION_SECRET`        | 64 hex characters (`openssl rand -hex 32`) that encrypt the session cookie        |
+| `REVALIDATION_SECRET`   | Shared secret between HQ and blog for cache purges                                |
 
 ---
 
