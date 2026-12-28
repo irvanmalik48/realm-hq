@@ -1,13 +1,9 @@
 "use client";
 
 import {
-  type ColumnDef,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
   type PaginationState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   Activity,
@@ -51,6 +47,10 @@ import {
 import * as React from "react";
 import { toast } from "sonner";
 import { DataTablePagination } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   StorageGridSkeleton,
   TableRowSkeleton,
@@ -716,7 +716,7 @@ function StorageContent() {
   }, [files, backendFilter, categoryFilter, globalFilter, sortBy]);
 
   // Table columns for List View
-  const columns: ColumnDef<FileItem>[] = React.useMemo(
+  const columns: DataTableColumn<FileItem>[] = React.useMemo(
     () => [
       {
         accessorKey: "filename",
@@ -908,16 +908,14 @@ function StorageContent() {
     [copyFileUrl, copyToClipboard, handleDownload],
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredAndSortedFiles,
     columns,
     state: {
       pagination,
     },
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   });
 
   return (
@@ -2094,6 +2092,7 @@ function StorageContent() {
                   <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5 min-w-0 w-full">
                     {selectedFiles.map((f, idx) => (
                       <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the same file can be picked twice
                         key={`${f.name}-${f.size}-${idx}`}
                         className="flex items-start justify-between gap-2 p-1.5 rounded bg-muted/40 border border-border/50 text-xs min-w-0 w-full"
                       >
