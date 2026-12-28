@@ -1,16 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   AlertCircle,
@@ -37,6 +32,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -278,7 +277,7 @@ function LogsContent() {
     }
   };
 
-  const columns: ColumnDef<LogEntry>[] = [
+  const columns: DataTableColumn<LogEntry>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -440,7 +439,8 @@ function LogsContent() {
     },
   ];
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: logs,
     columns,
     getRowId: (row) => row.id,
@@ -453,10 +453,6 @@ function LogsContent() {
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   const selectedCount = table.getSelectedRowModel().rows.length;
