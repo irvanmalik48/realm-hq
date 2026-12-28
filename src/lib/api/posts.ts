@@ -1,3 +1,5 @@
+import { responseError } from "@/lib/api/errors";
+
 export interface PostSummary {
   id: string;
   slug: string;
@@ -88,7 +90,7 @@ export async function fetchPosts(
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to fetch posts: ${res.statusText}`);
+    throw await responseError(res, "Failed to fetch posts");
   }
 
   const data = await res.json();
@@ -106,7 +108,7 @@ export async function fetchPostBySlug(slug: string): Promise<PostDetail> {
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to fetch post "${slug}": ${res.statusText}`);
+    throw await responseError(res, "Failed to fetch post");
   }
 
   return res.json();
@@ -125,8 +127,7 @@ export async function createPost(
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Failed to create post: ${errText || res.statusText}`);
+    throw await responseError(res, "Failed to create post");
   }
 
   const post: PostDetail = await res.json();
@@ -148,8 +149,7 @@ export async function updatePost(
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Failed to update post: ${errText || res.statusText}`);
+    throw await responseError(res, "Failed to update post");
   }
 
   const post: PostDetail = await res.json();
@@ -164,14 +164,13 @@ export async function deletePost(slug: string): Promise<void> {
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Failed to delete post: ${errText || res.statusText}`);
+    throw await responseError(res, "Failed to delete post");
   }
 
   triggerRevalidation(slug);
 }
 
-export async function triggerRevalidation(slug?: string): Promise<void> {
+async function triggerRevalidation(slug?: string): Promise<void> {
   try {
     await fetch("/api/posts/revalidate", {
       method: "POST",
