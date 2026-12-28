@@ -20,7 +20,7 @@ export function buildAbility(rules: unknown[]): HQAbility {
   }
 }
 
-export function scopeToRule(scope: string): [action: string, subject: string] {
+function scopeToRule(scope: string): [action: string, subject: string] {
   if (scope === "*") return ["manage", "all"];
   const [resource, action] = scope.split(":", 2);
   if (!action || action === "*") return ["manage", `api:${resource}`];
