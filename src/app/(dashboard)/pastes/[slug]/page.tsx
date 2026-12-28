@@ -244,11 +244,8 @@ function PasteDetailContent() {
       typeof window !== "undefined"
         ? window.location.origin
         : "http://localhost:3000";
-    const pwParam = unlockPassword
-      ? `?password=${encodeURIComponent(unlockPassword)}`
-      : "";
-    return `${origin}/api/pastes/${paste.slug}/raw${pwParam}`;
-  }, [paste, unlockPassword]);
+    return `${origin}/api/pastes/${paste.slug}/raw`;
+  }, [paste]);
 
   const handleCopy = React.useCallback(
     async (text: string, type: "slug" | "content" | "raw") => {
@@ -366,7 +363,11 @@ function PasteDetailContent() {
   }
 
   const expirationInfo = formatExpiration(paste.expires_at);
-  const isEncryptedAndLocked = paste.is_encrypted && !paste.content;
+  const isBurnHeld = Boolean(paste.burn_after_read) && !paste.content;
+  const isEncryptedAndLocked =
+    paste.is_encrypted && !paste.content && !isBurnHeld;
+  // Raw links carry no password and would use up a burn-after-read paste
+  const hasRawLink = !paste.is_encrypted && !paste.burn_after_read;
 
   return (
     <div className="flex flex-col gap-6">
@@ -463,7 +464,7 @@ function PasteDetailContent() {
             Pastebin
           </Button>
 
-          {!isEncryptedAndLocked && (
+          {!isEncryptedAndLocked && !isBurnHeld && (
             <>
               <Button
                 variant="outline"
@@ -500,46 +501,53 @@ function PasteDetailContent() {
             </>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleCopy(rawUrl, "raw")}
-            className="gap-1.5 flex-1 sm:flex-initial"
-            title="Copy raw endpoint link"
-          >
-            {copiedRawUrl ? (
-              <>
-                <Check data-icon="inline-start" className="text-emerald-500" />
-                <span>Copied Raw!</span>
-              </>
-            ) : (
-              <>
-                <Code2 data-icon="inline-start" />
-                <span className="hidden md:inline">Copy Raw Link</span>
-                <span className="md:hidden">Raw Link</span>
-              </>
-            )}
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            render={
-              <a
-                href={rawUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="gap-1.5"
+          {hasRawLink && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopy(rawUrl, "raw")}
+                className="gap-1.5 flex-1 sm:flex-initial"
+                title="Copy raw endpoint link"
               >
-                Raw View
-              </a>
-            }
-            className="flex-1 sm:flex-initial text-muted-foreground hover:text-foreground"
-            title="Open raw text in new tab"
-          >
-            <ExternalLink data-icon="inline-start" />
-            <span>Raw View</span>
-          </Button>
+                {copiedRawUrl ? (
+                  <>
+                    <Check
+                      data-icon="inline-start"
+                      className="text-emerald-500"
+                    />
+                    <span>Copied Raw!</span>
+                  </>
+                ) : (
+                  <>
+                    <Code2 data-icon="inline-start" />
+                    <span className="hidden md:inline">Copy Raw Link</span>
+                    <span className="md:hidden">Raw Link</span>
+                  </>
+                )}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                render={
+                  <a
+                    href={rawUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="gap-1.5"
+                  >
+                    Raw View
+                  </a>
+                }
+                className="flex-1 sm:flex-initial text-muted-foreground hover:text-foreground"
+                title="Open raw text in new tab"
+              >
+                <ExternalLink data-icon="inline-start" />
+                <span>Raw View</span>
+              </Button>
+            </>
+          )}
 
           <Button
             variant="destructive"
@@ -557,7 +565,17 @@ function PasteDetailContent() {
       <div className="flex flex-col lg:flex-row items-start gap-6 pb-12">
         {/* Left Column: Code Content or Password Unlock */}
         <div className="flex-1 w-full min-w-0 flex flex-col gap-6">
-          {isEncryptedAndLocked ? (
+          {isBurnHeld ? (
+            <Card>
+              <CardHeader className="text-center items-center">
+                <CardTitle>Burn After Reading</CardTitle>
+                <CardDescription className="max-w-md">
+                  This paste is deleted after its first view. Its content stays
+                  hidden here so that the recipient can still open it.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : isEncryptedAndLocked ? (
             <Card className="border-amber-500/20 bg-card/60 backdrop-blur-xs overflow-hidden">
               <CardHeader className="text-center pb-2 items-center">
                 <div className="size-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-3 text-amber-500 shadow-xl shadow-amber-500/5">
@@ -853,7 +871,7 @@ function PasteDetailContent() {
                 <span className="font-mono text-[11px]">
                   {paste.is_encrypted ? (
                     <span className="text-amber-500 font-medium">
-                      AES-256 Passphrase
+                      XChaCha20-Poly1305
                     </span>
                   ) : (
                     <span className="text-muted-foreground">None (Plain)</span>
@@ -863,41 +881,43 @@ function PasteDetailContent() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <HardDrive className="size-4 text-primary" />
-                <span>Quick Access</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs">
-              <div>
-                <Label className="text-[11px] text-muted-foreground mb-1 block">
-                  Raw Endpoint
-                </Label>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    readOnly
-                    value={rawUrl}
-                    className="font-mono text-[11px] h-8 bg-muted/40"
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon-sm"
-                    onClick={() => handleCopy(rawUrl, "raw")}
-                    className="h-8 w-8 shrink-0"
-                    title="Copy raw endpoint"
-                  >
-                    {copiedRawUrl ? (
-                      <Check className="size-3.5 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3.5" />
-                    )}
-                  </Button>
+          {hasRawLink && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <HardDrive className="size-4 text-primary" />
+                  <span>Quick Access</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div>
+                  <Label className="text-[11px] text-muted-foreground mb-1 block">
+                    Raw Endpoint
+                  </Label>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      readOnly
+                      value={rawUrl}
+                      className="font-mono text-[11px] h-8 bg-muted/40"
+                    />
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => handleCopy(rawUrl, "raw")}
+                      className="h-8 w-8 shrink-0"
+                      title="Copy raw endpoint"
+                    >
+                      {copiedRawUrl ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
