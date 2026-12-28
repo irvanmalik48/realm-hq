@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth/auth-context";
+import { copyText } from "@/lib/clipboard";
 
 interface TwoFactorDialogProps {
   trigger?: React.ReactNode;
@@ -186,14 +187,11 @@ export function TwoFactorDialog({
     }
   };
 
-  const copyRecoveryCodes = () => {
+  const copyRecoveryCodes = async () => {
     if (!recoveryCodes.length) return;
     const text = recoveryCodes.join("\n");
-    navigator.clipboard.writeText(text);
+    if (!(await copyText(text, "Recovery codes copied to clipboard."))) return;
     setCopiedCodes(true);
-    toast.success("Copied", {
-      description: "Recovery codes copied to clipboard.",
-    });
     setTimeout(() => setCopiedCodes(false), 2500);
   };
 
@@ -216,11 +214,10 @@ export function TwoFactorDialog({
     });
   };
 
-  const copySecret = () => {
+  const copySecret = async () => {
     if (!setupData?.secret) return;
-    navigator.clipboard.writeText(setupData.secret);
+    if (!(await copyText(setupData.secret, "Secret key copied."))) return;
     setCopiedSecret(true);
-    toast.success("Copied", { description: "Secret key copied." });
     setTimeout(() => setCopiedSecret(false), 2500);
   };
 
