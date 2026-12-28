@@ -141,7 +141,7 @@ interface AnalyticsStats {
 }
 
 function getFlagEmoji(countryCode?: string): string {
-  if (!countryCode || countryCode.length !== 2 || countryCode === "XX") {
+  if (countryCode?.length !== 2 || countryCode === "XX") {
     return "🌐";
   }
   const codePoints = countryCode
@@ -204,10 +204,11 @@ export default function AnalyticsPage() {
   }, [data?.views_trend, period]);
 
   // Dynamically determine available telemetry sites
+  const siteStats = data?.site_stats;
   const availableSites = React.useMemo(() => {
     const sites = new Set<string>();
-    if (data?.site_stats) {
-      data.site_stats.forEach((s) => {
+    if (siteStats) {
+      siteStats.forEach((s) => {
         if (s.site && s.site !== "unknown") sites.add(s.site);
       });
     }
@@ -215,7 +216,7 @@ export default function AnalyticsPage() {
     sites.add("irvanma.eu.org");
     sites.add("bin.irvanma.eu.org");
     return Array.from(sites);
-  }, [data?.site_stats]);
+  }, [siteStats]);
 
   const topPost = data?.top_posts?.[0];
 
