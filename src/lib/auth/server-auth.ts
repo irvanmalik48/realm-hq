@@ -5,8 +5,7 @@ export function getSessionToken(req: NextRequest): string | undefined {
 }
 
 export type AuthResult =
-  | { token: string; error?: never }
-  | { token?: never; error: NextResponse };
+  { token: string; error?: never } | { token?: never; error: NextResponse };
 
 export function requireAuth(req: NextRequest): AuthResult {
   const token = getSessionToken(req);
