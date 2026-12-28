@@ -1,16 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   AlertTriangle,
@@ -37,6 +32,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -107,6 +106,34 @@ interface APITokenItem {
   expires_at?: string;
   is_revoked: boolean;
   created_at: string;
+}
+
+// Keeps the list the same between renders: the table goes back to page one when it changes.
+function useFilteredTokens(
+  tokens: APITokenItem[],
+  statusFilter: string,
+  globalFilter: string,
+) {
+  return React.useMemo(() => {
+    return tokens.filter((item) => {
+      // Status filter
+      if (statusFilter === "active" && item.is_revoked) return false;
+      if (statusFilter === "revoked" && !item.is_revoked) return false;
+
+      // Global search
+      if (globalFilter.trim()) {
+        const q = globalFilter.toLowerCase();
+        const nameMatch = item.name.toLowerCase().includes(q);
+        const prefixMatch = item.token_prefix.toLowerCase().includes(q);
+        const scopeMatch = item.scopes?.some((s) =>
+          s.toLowerCase().includes(q),
+        );
+        if (!nameMatch && !prefixMatch && !scopeMatch) return false;
+      }
+
+      return true;
+    });
+  }, [tokens, statusFilter, globalFilter]);
 }
 
 function TokensContent() {
@@ -307,28 +334,9 @@ function TokensContent() {
   };
 
   // Filtered dataset
-  const filteredData = React.useMemo(() => {
-    return tokens.filter((item) => {
-      // Status filter
-      if (statusFilter === "active" && item.is_revoked) return false;
-      if (statusFilter === "revoked" && !item.is_revoked) return false;
+  const filteredData = useFilteredTokens(tokens, statusFilter, globalFilter);
 
-      // Global search
-      if (globalFilter.trim()) {
-        const q = globalFilter.toLowerCase();
-        const nameMatch = item.name.toLowerCase().includes(q);
-        const prefixMatch = item.token_prefix.toLowerCase().includes(q);
-        const scopeMatch = item.scopes?.some((s) =>
-          s.toLowerCase().includes(q),
-        );
-        if (!nameMatch && !prefixMatch && !scopeMatch) return false;
-      }
-
-      return true;
-    });
-  }, [tokens, statusFilter, globalFilter]);
-
-  const columns: ColumnDef<APITokenItem>[] = [
+  const columns: DataTableColumn<APITokenItem>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -510,7 +518,8 @@ function TokensContent() {
     },
   ];
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredData,
     columns,
     getRowId: (row) => row.id,
@@ -523,10 +532,6 @@ function TokensContent() {
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   const selectedCount = table.getSelectedRowModel().rows.length;
