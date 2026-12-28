@@ -6,13 +6,15 @@ import { requireAuth } from "@/lib/auth/server-auth";
  * Hands the browser a short-lived, upload-only token for direct uploads to the backend
  * (bypassing the serverless body limit). The HttpOnly session token itself never reaches JS.
  */
-export async function GET(req: NextRequest) {
+export async function POST(req: NextRequest) {
   const auth = requireAuth(req);
   if (auth.error) return auth.error;
 
   const apiBase = getApiBase();
   let res: Response;
   try {
+    // The status is checked right after the error message is read
+    // react-doctor-disable-next-line react-doctor/no-fetch-response-used-without-status-check
     res = await fetch(`${apiBase}/v1/auth/upload-token`, {
       method: "POST",
       headers: {
