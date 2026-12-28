@@ -4,7 +4,7 @@ import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import { env } from "@/env";
 
-export function getGrpcTarget(): string {
+function getGrpcTarget(): string {
   if (env.GRPC_API_URL) return env.GRPC_API_URL;
   if (process.env.GRPC_API_URL) return process.env.GRPC_API_URL;
   return process.env.NODE_ENV === "development"
@@ -45,7 +45,6 @@ export type DynamicGrpcClient = grpc.Client & Record<string, unknown>;
 
 const cachedClients: {
   health?: DynamicGrpcClient;
-  auth?: DynamicGrpcClient;
   contact?: DynamicGrpcClient;
   storage?: DynamicGrpcClient;
   reaction?: DynamicGrpcClient;
@@ -53,7 +52,6 @@ const cachedClients: {
   admin?: DynamicGrpcClient;
   log?: DynamicGrpcClient;
   token?: DynamicGrpcClient;
-  paste?: DynamicGrpcClient;
 } = {};
 
 interface ProtoPackage {
@@ -112,13 +110,6 @@ export function getHealthClient() {
   return cachedClients.health;
 }
 
-export function getAuthClient() {
-  if (!cachedClients.auth) {
-    cachedClients.auth = createClient("auth.proto", "AuthService");
-  }
-  return cachedClients.auth;
-}
-
 export function getContactClient() {
   if (!cachedClients.contact) {
     cachedClients.contact = createClient("contact.proto", "ContactService");
@@ -166,13 +157,6 @@ export function getTokenClient() {
     cachedClients.token = createClient("token.proto", "TokenService");
   }
   return cachedClients.token;
-}
-
-export function getPasteClient() {
-  if (!cachedClients.paste) {
-    cachedClients.paste = createClient("paste.proto", "PasteService");
-  }
-  return cachedClients.paste;
 }
 
 export function createMetadata(options?: {
