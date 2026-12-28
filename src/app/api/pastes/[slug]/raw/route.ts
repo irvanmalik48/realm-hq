@@ -17,9 +17,7 @@ export async function GET(
   try {
     const { slug } = await params;
     const headers: Record<string, string> = {};
-    const password =
-      req.headers.get("x-paste-password") ||
-      req.nextUrl.searchParams.get("password");
+    const password = req.headers.get("x-paste-password");
     if (password) {
       headers["X-Paste-Password"] = password;
     }
