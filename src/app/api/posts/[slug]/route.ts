@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/env";
-import { requireAuth } from "@/lib/auth/server-auth";
+import { getSessionToken, requireAuth } from "@/lib/auth/server-auth";
 
 function getApiBaseUrl(): string {
   return (
@@ -12,16 +12,20 @@ function getApiBaseUrl(): string {
 }
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
     const { slug } = await params;
+    const token = getSessionToken(req);
     const res = await fetch(
-      `${getApiBaseUrl()}/v1/posts/${encodeURIComponent(slug)}`,
+      `${getApiBaseUrl()}/v1/posts/${encodeURIComponent(slug)}?include_drafts=true`,
       {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...(token && { Authorization: `Bearer ${token}` }),
+        },
         cache: "no-store",
       },
     );
