@@ -1,3 +1,5 @@
+import { responseError } from "@/lib/api/errors";
+
 export interface PasteSummary {
   id: string;
   slug: string;
@@ -6,6 +8,7 @@ export interface PasteSummary {
   user_id?: string;
   is_public: boolean;
   is_encrypted: boolean;
+  burn_after_read?: boolean;
   views: number;
   size: number;
   expires_at?: string;
@@ -74,7 +77,7 @@ export async function fetchPastes(
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to fetch pastes: ${res.statusText}`);
+    throw await responseError(res, "Failed to fetch pastes");
   }
 
   const data = await res.json();
@@ -90,7 +93,10 @@ export async function fetchPasteBySlug(
 ): Promise<PasteDetail> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (password) {
-    headers["X-Paste-Password"] = password;
+    // Header values are limited to single bytes, so send the UTF-8 bytes as characters
+    headers["X-Paste-Password"] = String.fromCharCode(
+      ...new TextEncoder().encode(password),
+    );
   }
 
   const res = await fetch(getPastesEndpoint(slug), {
@@ -100,10 +106,7 @@ export async function fetchPasteBySlug(
   });
 
   if (!res.ok) {
-    const errData = await res.json().catch(() => null);
-    throw new Error(
-      errData?.error || `Failed to fetch paste "${slug}": ${res.statusText}`,
-    );
+    throw await responseError(res, "Failed to fetch paste");
   }
 
   return res.json();
@@ -122,8 +125,7 @@ export async function createPaste(
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Failed to create paste: ${errText || res.statusText}`);
+    throw await responseError(res, "Failed to create paste");
   }
 
   return res.json();
@@ -136,7 +138,6 @@ export async function deletePaste(slug: string): Promise<void> {
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Failed to delete paste: ${errText || res.statusText}`);
+    throw await responseError(res, "Failed to delete paste");
   }
 }
