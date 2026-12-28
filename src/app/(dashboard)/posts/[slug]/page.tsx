@@ -215,8 +215,8 @@ function EditPostContent() {
       const updated = await updatePost(post.slug, {
         title: title.trim(),
         slug: slug.trim() !== post.slug ? slug.trim() : undefined,
-        description: description.trim() || undefined,
-        cover_image: coverImage.trim() || undefined,
+        description: description.trim(),
+        cover_image: coverImage.trim(),
         content: content.trim(),
         tags,
         is_published: nextPublished,
