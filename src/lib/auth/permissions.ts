@@ -94,6 +94,24 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
     ],
   },
   {
+    name: "Pastebin",
+    description: "Inspect and moderate pastes, including unlisted ones",
+    permissions: [
+      {
+        id: "pastes:read",
+        label: "Read All Pastes",
+        description: "List every paste, including unlisted ones",
+        category: "Pastebin",
+      },
+      {
+        id: "pastes:delete",
+        label: "Delete Pastes",
+        description: "Remove pastes created by any visitor",
+        category: "Pastebin",
+      },
+    ],
+  },
+  {
     name: "Storage & Media Assets",
     description:
       "Upload, optimize, and delete media files and Zstd storage blobs",
@@ -165,7 +183,7 @@ export const PERMISSION_CATEGORIES: PermissionCategory[] = [
 export const ALL_AVAILABLE_PERMISSIONS: GranularPermission[] =
   PERMISSION_CATEGORIES.flatMap((c) => c.permissions);
 
-export const PERMISSION_MAP: Record<string, GranularPermission> =
+const PERMISSION_MAP: Record<string, GranularPermission> =
   ALL_AVAILABLE_PERMISSIONS.reduce(
     (acc, p) => {
       acc[p.id] = p;
@@ -176,8 +194,4 @@ export const PERMISSION_MAP: Record<string, GranularPermission> =
 
 export function getPermissionLabel(id: string): string {
   return PERMISSION_MAP[id]?.label || id;
-}
-
-export function getPermissionDescription(id: string): string {
-  return PERMISSION_MAP[id]?.description || id;
 }
