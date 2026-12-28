@@ -163,7 +163,7 @@ class UploadQueueManager {
     let token = "";
 
     try {
-      const tokenRes = await fetch("/api/storage/token", { cache: "no-store" });
+      const tokenRes = await fetch("/api/storage/token", { method: "POST" });
       if (tokenRes.ok) {
         const authData = await tokenRes.json();
         if (authData.uploadUrl) uploadUrl = authData.uploadUrl;
