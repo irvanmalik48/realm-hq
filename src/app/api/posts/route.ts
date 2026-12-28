@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/env";
-import { requireAuth } from "@/lib/auth/server-auth";
+import { getSessionToken, requireAuth } from "@/lib/auth/server-auth";
 
 export interface PostMeta {
   slug: string;
@@ -40,11 +40,17 @@ export async function GET(req: NextRequest) {
     if (tag) url.searchParams.set("tag", tag);
 
     const isPublished = searchParams.get("is_published");
-    if (isPublished !== null) url.searchParams.set("is_published", isPublished);
+    if (isPublished !== null) url.searchParams.set("published", isPublished);
+
+    // realm-api leaves drafts out for callers without access to posts
+    const token = getSessionToken(req);
 
     const res = await fetch(url.toString(), {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
       cache: "no-store",
     });
 
