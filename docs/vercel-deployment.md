@@ -8,21 +8,21 @@ This guide provides step-by-step instructions for deploying **Realm HQ** (Admini
 
 In your **Vercel Project Settings** &rarr; **Environment Variables**, configure the following variables for **Production**, **Preview**, and **Development**:
 
-| Variable Name | Production Value | Description |
-|---|---|---|
-| `NEXT_PUBLIC_SITE_NAME` | `Realm HQ` | Title displayed in browser tab and headers |
-| `NEXT_PUBLIC_APP_URL` | `https://hq.irvanma.eu.org` | Canonical URL of Realm HQ |
-| `NEXT_PUBLIC_API_URL` | `https://api.irvanma.eu.org` | Public HTTPS REST backend URL |
-| `NEXT_PUBLIC_BLOG_URL` | `https://irvanma.eu.org` | Main public blog site (`realm-reference`) |
-| `GRPC_API_URL` | `api.irvanma.eu.org:443` | Secure gRPC endpoint (SSL/TLS enabled) |
-| `API_TOKEN` | `realm_tok_...` | Admin service token generated via `realm-api` |
-| `SUPERADMIN_EMAILS` | `admin@example.com` | Comma-separated superadmin emails |
-| `REVALIDATION_SECRET` | *(random 32-byte hex)* | Shared secret between HQ and blog for instant cache purges |
-| `OIDC_ISSUER` | `https://api.irvanma.eu.org` | realm-api, which is the OpenID Connect provider |
-| `HQ_CLIENT_ID` | `realm-hq` | OIDC client id registered in realm-api |
-| `HQ_CLIENT_SECRET` | *(printed by `oidc-client-create`)* | Client secret for sign-in |
-| `SESSION_SECRET` | *(random 32-byte hex, unique to HQ)* | Encrypts HQ's session cookie |
-| `NODE_ENV` | `production` | Node production mode |
+| Variable Name           | Production Value                     | Description                                                |
+| ----------------------- | ------------------------------------ | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_NAME` | `Realm HQ`                           | Title displayed in browser tab and headers                 |
+| `NEXT_PUBLIC_APP_URL`   | `https://hq.irvanma.eu.org`          | Canonical URL of Realm HQ                                  |
+| `NEXT_PUBLIC_API_URL`   | `https://api.irvanma.eu.org`         | Public HTTPS REST backend URL                              |
+| `NEXT_PUBLIC_BLOG_URL`  | `https://irvanma.eu.org`             | Main public blog site (`realm-reference`)                  |
+| `GRPC_API_URL`          | `api.irvanma.eu.org:443`             | Secure gRPC endpoint (SSL/TLS enabled)                     |
+| `API_TOKEN`             | `realm_tok_...`                      | Admin service token generated via `realm-api`              |
+| `SUPERADMIN_EMAILS`     | `admin@example.com`                  | Comma-separated superadmin emails                          |
+| `REVALIDATION_SECRET`   | _(random 32-byte hex)_               | Shared secret between HQ and blog for instant cache purges |
+| `OIDC_ISSUER`           | `https://api.irvanma.eu.org`         | realm-api, which is the OpenID Connect provider            |
+| `HQ_CLIENT_ID`          | `realm-hq`                           | OIDC client id registered in realm-api                     |
+| `HQ_CLIENT_SECRET`      | _(printed by `oidc-client-create`)_  | Client secret for sign-in                                  |
+| `SESSION_SECRET`        | _(random 32-byte hex, unique to HQ)_ | Encrypts HQ's session cookie                               |
+| `NODE_ENV`              | `production`                         | Node production mode                                       |
 
 > [!NOTE]
 > `NEXT_PUBLIC_API_URL` is used by client-side hooks, post management, and serverless proxy routes.
@@ -55,6 +55,7 @@ To bind `hq.irvanma.eu.org` to your Vercel project:
 Your backend (`realm-api`) must allow requests originating from `https://hq.irvanma.eu.org`.
 
 In your production backend's `.env` (or Docker/Systemd environment):
+
 ```bash
 ALLOWED_ORIGINS=https://irvanma.eu.org,https://hq.irvanma.eu.org,http://localhost:3000,http://localhost:3001
 ```
@@ -68,11 +69,13 @@ Restart the `realm-api` server so the CORS middleware accepts requests from HQ.
 HQ signs in through realm-api's OpenID Connect provider, and the screens are served by Realm Accounts (`realm-portal`, `https://accounts.irvanma.eu.org`).
 
 1. **Register HQ in realm-api** (on the server running the API):
+
    ```bash
    docker compose exec api /app/token oidc-client-create -id realm-hq -name "Realm HQ" \
      -redirect https://hq.irvanma.eu.org/auth/callback \
      -post-logout-redirect https://hq.irvanma.eu.org/auth/signed-out -first-party
    ```
+
    Put the printed secret in `HQ_CLIENT_SECRET`. realm-api must run with `OIDC_ISSUER`, `OIDC_SECRET`, `PORTAL_URL` and `PORTAL_CLIENT_ID` set.
 
 2. **Signing In**:
@@ -100,12 +103,14 @@ python3 scripts/seed_prod_posts.py --url https://api.irvanma.eu.org --token <YOU
 ```
 
 The script will:
+
 1. Parse all `.md` and `.mdx` files from `realm-reference/posts`.
 2. Extract frontmatter (title, description, tags, createdAt, updatedAt) and markdown content.
 3. Compute word count and reading time.
 4. Upload each article to `https://api.irvanma.eu.org/v1/posts` via REST with upsert support.
 
 To verify production posts:
+
 ```bash
 curl -s https://api.irvanma.eu.org/v1/posts | jq
 ```
@@ -115,6 +120,7 @@ curl -s https://api.irvanma.eu.org/v1/posts | jq
 ## 6. Pre-Flight Verification Checklist
 
 Before announcing the deployment:
+
 - [ ] Vercel build succeeds without errors (`pnpm run build`).
 - [ ] TypeScript check passes with zero diagnostics (`pnpm exec tsc --noEmit`).
 - [ ] Biome linter check passes (`pnpm run lint`).
