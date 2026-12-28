@@ -73,6 +73,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { requestDelete, runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 interface Submission {
   id: string;
@@ -169,23 +172,21 @@ function MessagesContent() {
   };
 
   const handleBulkDelete = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
     if (!selectedItems.length) return;
 
     setIsBulkDeleting(true);
     try {
-      await Promise.all(
-        selectedItems.map((item) =>
-          fetch(`/api/contact?id=${item.id}`, { method: "DELETE" }),
-        ),
+      const deleted = await runBulk(
+        selectedItems,
+        (item) => requestDelete(`/api/contact?id=${item.id}`),
+        (count) => `Deleted ${count} contact submission(s)`,
       );
 
-      const selectedIdSet = new Set(selectedItems.map((i) => i.id));
-      setData((prev) => prev.filter((item) => !selectedIdSet.has(item.id)));
-      toast.success(`Deleted ${selectedItems.length} contact submissions`);
+      const deletedIds = new Set(deleted.map((item) => item.id));
+      setData((prev) => prev.filter((item) => !deletedIds.has(item.id)));
       setRowSelection({});
       setBulkDeleteOpen(false);
     } catch {
@@ -196,24 +197,16 @@ function MessagesContent() {
   };
 
   const handleExportSelected = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
-    const exportData = selectedItems.length > 0 ? selectedItems : filteredData;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : filteredData;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `submissions-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `submissions-export-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: [
         "id",
         "name",
         "email",
@@ -221,29 +214,19 @@ function MessagesContent() {
         "message",
         "ip_address",
         "created_at",
-      ];
-      const rows = exportData.map((item) => [
-        `"${item.id}"`,
-        `"${item.name.replace(/"/g, '""')}"`,
-        `"${item.email.replace(/"/g, '""')}"`,
-        `"${item.subject.replace(/"/g, '""')}"`,
-        `"${item.message.replace(/"/g, '""')}"`,
-        `"${item.ip_address || ""}"`,
-        `"${item.created_at}"`,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `submissions-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+      ],
+      toRow: (item) => [
+        item.id,
+        item.name,
+        item.email,
+        item.subject,
+        item.message,
+        item.ip_address || "",
+        item.created_at,
+      ],
+    });
     toast.success(
-      `Exported ${exportData.length} records as ${format.toUpperCase()}`,
+      `Exported ${exported.length} records as ${format.toUpperCase()}`,
     );
   };
 
@@ -361,8 +344,7 @@ function MessagesContent() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => {
-                    navigator.clipboard.writeText(item.email);
-                    toast.success("Sender email copied");
+                    copyText(item.email, "Sender email copied");
                   }}
                   className="text-xs cursor-pointer gap-2"
                 >
@@ -371,8 +353,7 @@ function MessagesContent() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    navigator.clipboard.writeText(item.message);
-                    toast.success("Message text copied");
+                    copyText(item.message, "Message text copied");
                   }}
                   className="text-xs cursor-pointer gap-2"
                 >
@@ -398,6 +379,7 @@ function MessagesContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       rowSelection,
@@ -413,7 +395,7 @@ function MessagesContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="space-y-6">
@@ -630,8 +612,10 @@ function MessagesContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(selectedSubmission.email);
-                        toast.success("Email copied to clipboard");
+                        copyText(
+                          selectedSubmission.email,
+                          "Email copied to clipboard",
+                        );
                       }}
                       className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors p-0.5 rounded"
                       title="Copy email address"
