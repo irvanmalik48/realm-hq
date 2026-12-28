@@ -102,6 +102,9 @@ import {
   updateUser,
 } from "@/lib/api/users";
 import { useAuth } from "@/lib/auth/auth-context";
+import { runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 function UsersContent() {
   const router = useRouter();
@@ -356,23 +359,19 @@ function UsersContent() {
 
   // Bulk Delete Selected Users
   const handleBulkDelete = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean) as UserDTO[];
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
 
     if (!selectedItems.length) return;
 
     setIsBulkDeleting(true);
     try {
-      const results = await Promise.allSettled(
-        selectedItems.map((item) => deleteUser(item.id)),
+      await runBulk(
+        selectedItems,
+        (item) => deleteUser(item.id),
+        (count) => `Deleted ${count} user account(s)`,
       );
-      const deletedCount = results.filter(
-        (r) => r.status === "fulfilled",
-      ).length;
-
-      toast.success(`Deleted ${deletedCount} user account(s)`);
       setRowSelection({});
       setBulkDeleteOpen(false);
       loadUsers();
@@ -385,24 +384,16 @@ function UsersContent() {
 
   // Export Users (JSON / CSV)
   const handleExport = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean) as UserDTO[];
-    const exportData = selectedItems.length > 0 ? selectedItems : filteredUsers;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : filteredUsers;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `realm-users-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `realm-users-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: [
         "id",
         "username",
         "full_name",
@@ -411,28 +402,18 @@ function UsersContent() {
         "two_factor_enabled",
         "connected_providers",
         "created_at",
-      ];
-      const rows = exportData.map((u) => [
+      ],
+      toRow: (u) => [
         u.id,
         u.username,
-        `"${(u.full_name || "").replace(/"/g, '""')}"`,
+        u.full_name || "",
         u.email,
         u.provider,
         u.two_factor_enabled ? "true" : "false",
-        `"${(u.connected_providers || []).join(",")}"`,
+        (u.connected_providers || []).join(","),
         u.created_at,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `realm-users-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+      ],
+    });
   };
 
   // Table Column Definitions
@@ -508,8 +489,7 @@ function UsersContent() {
                 size="xs"
                 className="opacity-0 group-hover:opacity-100 h-5 w-5 p-0 transition-opacity"
                 onClick={() => {
-                  navigator.clipboard.writeText(email);
-                  toast.success("Email copied to clipboard");
+                  copyText(email, "Email copied to clipboard");
                 }}
                 title="Copy email"
               >
@@ -675,8 +655,7 @@ function UsersContent() {
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
-                      navigator.clipboard.writeText(u.id);
-                      toast.success("User ID copied");
+                      copyText(u.id, "User ID copied");
                     }}
                     className="text-xs cursor-pointer gap-2"
                   >
@@ -749,6 +728,7 @@ function UsersContent() {
   const table = useReactTable({
     data: filteredUsers,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       rowSelection,
@@ -763,7 +743,7 @@ function UsersContent() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
     <>
@@ -1304,8 +1284,7 @@ function UsersContent() {
                       size="xs"
                       className="h-5 w-5 p-0"
                       onClick={() => {
-                        navigator.clipboard.writeText(selectedUser.id);
-                        toast.success("ID copied");
+                        copyText(selectedUser.id, "ID copied");
                       }}
                     >
                       <Copy className="h-3 w-3 text-muted-foreground" />
@@ -1329,8 +1308,7 @@ function UsersContent() {
                       size="xs"
                       className="h-5 w-5 p-0"
                       onClick={() => {
-                        navigator.clipboard.writeText(selectedUser.email);
-                        toast.success("Email copied");
+                        copyText(selectedUser.email, "Email copied");
                       }}
                     >
                       <Copy className="h-3 w-3 text-muted-foreground" />
