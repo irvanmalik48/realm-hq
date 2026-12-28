@@ -13,7 +13,7 @@ export function getApiBase(): string {
 }
 
 /** The OIDC client id rules are compiled for. */
-export const HQ_CLIENT_ID = env.HQ_CLIENT_ID;
+const HQ_CLIENT_ID = env.HQ_CLIENT_ID;
 
 export type SessionLookup =
   | { status: "ok"; user: Record<string, unknown>; rules: unknown[] }
