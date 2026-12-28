@@ -1,16 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   AlertTriangle,
@@ -43,6 +38,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -417,7 +416,7 @@ function UsersContent() {
   };
 
   // Table Column Definitions
-  const columns: ColumnDef<UserDTO>[] = React.useMemo(
+  const columns: DataTableColumn<UserDTO>[] = React.useMemo(
     () => [
       {
         id: "select",
@@ -725,7 +724,8 @@ function UsersContent() {
     [canManageUsers, router, openEditModal],
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredUsers,
     columns,
     getRowId: (row) => row.id,
@@ -737,10 +737,6 @@ function UsersContent() {
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   });
 
   const selectedCount = table.getSelectedRowModel().rows.length;
@@ -1370,9 +1366,9 @@ function UsersContent() {
                 </span>
                 {selectedUser.connected_accounts?.length ? (
                   <div className="space-y-1.5">
-                    {selectedUser.connected_accounts.map((acc, i) => (
+                    {selectedUser.connected_accounts.map((acc) => (
                       <div
-                        key={`${acc.provider}-${i}`}
+                        key={`${acc.provider}-${acc.email}`}
                         className="flex items-center justify-between p-2 rounded-md border border-border bg-muted/10"
                       >
                         <div className="flex items-center gap-2">
