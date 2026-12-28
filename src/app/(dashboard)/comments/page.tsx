@@ -1,17 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   ArrowLeft,
@@ -41,6 +35,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import { TableSkeleton } from "@/components/layout/table-skeleton";
 import {
   AlertDialog,
@@ -281,9 +279,6 @@ function CommentsContent() {
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "created_at", desc: true },
   ]);
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    [],
-  );
   const [globalFilter, setGlobalFilter] = React.useState("");
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
   const [pagination, setPagination] = React.useState<PaginationState>({
@@ -702,7 +697,7 @@ function CommentsContent() {
   }, []);
 
   // TanStack table columns for flat table view
-  const columns = React.useMemo<ColumnDef<CommentItem>[]>(
+  const columns = React.useMemo<DataTableColumn<CommentItem>[]>(
     () => [
       {
         id: "select",
@@ -885,24 +880,19 @@ function CommentsContent() {
     );
   }, [data, globalFilter]);
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredFlatData,
     columns,
     getRowId: (row) => row.id,
     state: {
       sorting,
-      columnFilters,
       rowSelection,
       pagination,
     },
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
   });
 
   const selectedCount = table.getSelectedRowModel().rows.length;
