@@ -63,6 +63,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { requestDelete, runBulk } from "@/lib/bulk";
+import { exportData } from "@/lib/export";
 
 interface ReactionDetail {
   reaction_type: string;
@@ -206,24 +208,21 @@ function ReactionsContent() {
   };
 
   const handleBulkReset = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
     if (!selectedItems.length) return;
 
     setIsBulkResetting(true);
     try {
-      await Promise.all(
-        selectedItems.map((item) => {
-          const slug = item.slug || item.post_slug;
-          return fetch(`/api/reactions?slug=${encodeURIComponent(slug)}`, {
-            method: "DELETE",
-          });
-        }),
+      await runBulk(
+        selectedItems,
+        (item) =>
+          requestDelete(
+            `/api/reactions?slug=${encodeURIComponent(item.slug || item.post_slug)}`,
+          ),
+        (count) => `Reset reactions for ${count} article(s)`,
       );
-
-      toast.success(`Reset reactions for ${selectedItems.length} article(s)`);
       setRowSelection({});
       setBulkResetOpen(false);
       fetchReactions();
@@ -235,46 +234,28 @@ function ReactionsContent() {
   };
 
   const handleExportSelected = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
-    const exportData = selectedItems.length > 0 ? selectedItems : filteredData;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : filteredData;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `reactions-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = ["slug", "total_reactions", "breakdown"];
-      const rows = exportData.map((item) => {
+    exportData({
+      name: `reactions-export-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: ["slug", "total_reactions", "breakdown"],
+      toRow: (item) => {
         const slug = item.slug || item.post_slug;
         const total = item.total_reactions ?? item.total_count ?? 0;
         const reactions = Array.isArray(item.reactions) ? item.reactions : [];
         const breakdown = reactions
           .map((r) => `${r.reaction_type}:${r.count}`)
           .join(";");
-        return [`"${slug}"`, total, `"${breakdown}"`];
-      });
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `reactions-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+        return [slug, total, breakdown];
+      },
+    });
     toast.success(
-      `Exported ${exportData.length} records as ${format.toUpperCase()}`,
+      `Exported ${exported.length} records as ${format.toUpperCase()}`,
     );
   };
 
@@ -400,6 +381,7 @@ function ReactionsContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.slug || row.post_slug,
     state: {
       sorting,
       rowSelection,
@@ -415,7 +397,7 @@ function ReactionsContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="space-y-6">
