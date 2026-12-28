@@ -1,16 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   AlertTriangle,
@@ -36,6 +31,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -95,6 +94,20 @@ const reactionIcons: Record<string, React.ReactNode> = {
   ),
   rocket: <Rocket className="h-3.5 w-3.5 text-violet-500 fill-violet-500" />,
 };
+
+// Keeps the list the same between renders: the table goes back to page one when it changes.
+function useFilteredSummaries(
+  summaries: PostReactionSummary[],
+  globalFilter: string,
+) {
+  return React.useMemo(() => {
+    if (!globalFilter.trim()) return summaries;
+    const q = globalFilter.toLowerCase();
+    return summaries.filter((item) =>
+      (item.slug || item.post_slug || "").toLowerCase().includes(q),
+    );
+  }, [summaries, globalFilter]);
+}
 
 function ReactionsContent() {
   const [summaries, setSummaries] = React.useState<PostReactionSummary[]>([]);
@@ -260,15 +273,9 @@ function ReactionsContent() {
   };
 
   // Filtered dataset for search
-  const filteredData = React.useMemo(() => {
-    if (!globalFilter.trim()) return summaries;
-    const q = globalFilter.toLowerCase();
-    return summaries.filter((item) =>
-      (item.slug || item.post_slug || "").toLowerCase().includes(q),
-    );
-  }, [summaries, globalFilter]);
+  const filteredData = useFilteredSummaries(summaries, globalFilter);
 
-  const columns: ColumnDef<PostReactionSummary>[] = [
+  const columns: DataTableColumn<PostReactionSummary>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -378,7 +385,8 @@ function ReactionsContent() {
     },
   ];
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredData,
     columns,
     getRowId: (row) => row.slug || row.post_slug,
@@ -391,10 +399,6 @@ function ReactionsContent() {
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   const selectedCount = table.getSelectedRowModel().rows.length;
