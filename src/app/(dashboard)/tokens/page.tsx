@@ -93,6 +93,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { requestDelete, runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 interface APITokenItem {
   id: string;
@@ -231,28 +234,27 @@ function TokensContent() {
   };
 
   const handleBulkRevoke = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter((t) => t && !t.is_revoked);
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original)
+      .filter((t) => !t.is_revoked);
 
     if (!selectedItems.length) return;
 
     setIsBulkRevoking(true);
     try {
-      await Promise.all(
-        selectedItems.map((token) =>
-          fetch(`/api/tokens?id=${token.id}`, { method: "DELETE" }),
-        ),
+      const revoked = await runBulk(
+        selectedItems,
+        (token) => requestDelete(`/api/tokens?id=${token.id}`),
+        (count) => `Revoked ${count} token(s)`,
       );
 
-      const revokedIdSet = new Set(selectedItems.map((t) => t.id));
+      const revokedIds = new Set(revoked.map((token) => token.id));
       setTokens((prev) =>
-        prev.map((t) =>
-          revokedIdSet.has(t.id) ? { ...t, is_revoked: true } : t,
+        prev.map((token) =>
+          revokedIds.has(token.id) ? { ...token, is_revoked: true } : token,
         ),
       );
-      toast.success(`Successfully revoked ${selectedItems.length} token(s)`);
       setRowSelection({});
       setBulkRevokeOpen(false);
     } catch {
@@ -262,32 +264,23 @@ function TokensContent() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string) => {
+    if (!(await copyText(text, "Token copied to clipboard"))) return;
     setCopiedRaw(true);
     setTimeout(() => setCopiedRaw(false), 2000);
-    toast.success("Token copied to clipboard");
   };
 
   const handleExportSelected = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
-    const exportData = selectedItems.length > 0 ? selectedItems : filteredData;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : filteredData;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `tokens-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `tokens-export-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: [
         "id",
         "name",
         "token_prefix",
@@ -296,30 +289,20 @@ function TokensContent() {
         "is_revoked",
         "last_used_at",
         "created_at",
-      ];
-      const rows = exportData.map((item) => [
-        `"${item.id}"`,
-        `"${item.name.replace(/"/g, '""')}"`,
-        `"${item.token_prefix}"`,
-        `"${(item.scopes || []).join(";")}"`,
+      ],
+      toRow: (item) => [
+        item.id,
+        item.name,
+        item.token_prefix,
+        (item.scopes || []).join(";"),
         item.rate_limit_rpm,
         item.is_revoked ? "revoked" : "active",
-        `"${item.last_used_at || ""}"`,
-        `"${item.created_at}"`,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `tokens-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+        item.last_used_at || "",
+        item.created_at,
+      ],
+    });
     toast.success(
-      `Exported ${exportData.length} tokens as ${format.toUpperCase()}`,
+      `Exported ${exported.length} tokens as ${format.toUpperCase()}`,
     );
   };
 
@@ -491,8 +474,7 @@ function TokensContent() {
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem
                   onClick={() => {
-                    navigator.clipboard.writeText(item.token_prefix);
-                    toast.success("Token prefix copied");
+                    copyText(item.token_prefix, "Token prefix copied");
                   }}
                   className="text-xs cursor-pointer gap-2"
                 >
@@ -501,8 +483,7 @@ function TokensContent() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    navigator.clipboard.writeText(item.id);
-                    toast.success("Token ID copied");
+                    copyText(item.id, "Token ID copied");
                   }}
                   className="text-xs cursor-pointer gap-2"
                 >
@@ -532,6 +513,7 @@ function TokensContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       rowSelection,
@@ -547,7 +529,7 @@ function TokensContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="space-y-6">
