@@ -89,7 +89,7 @@ const COUNTRY_COORDINATES: Record<string, [number, number]> = {
 };
 
 function getFlagEmoji(countryCode: string): string {
-  if (!countryCode || countryCode.length !== 2 || countryCode === "XX") {
+  if (countryCode?.length !== 2 || countryCode === "XX") {
     return "🌐";
   }
   const codePoints = countryCode
