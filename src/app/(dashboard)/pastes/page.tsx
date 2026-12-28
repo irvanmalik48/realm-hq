@@ -1,17 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   Check,
@@ -40,6 +34,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -200,9 +198,6 @@ function PastesContent() {
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "created_at", desc: true },
   ]);
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    [],
-  );
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -397,7 +392,7 @@ function PastesContent() {
     return { total, publicPastes, unlisted, views };
   }, [pastes]);
 
-  const columns: ColumnDef<PasteSummary>[] = React.useMemo(
+  const columns: DataTableColumn<PasteSummary>[] = React.useMemo(
     () => [
       {
         id: "select",
@@ -684,25 +679,20 @@ function PastesContent() {
     [copiedSlug, handleCopySlug, handleCopy],
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredData,
     columns,
     getRowId: (row) => row.slug,
     state: {
       sorting,
-      columnFilters,
       pagination,
       rowSelection,
     },
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   });
 
   const selectedRowsCount = table.getSelectedRowModel().rows.length;
