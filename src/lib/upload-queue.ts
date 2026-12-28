@@ -6,11 +6,7 @@
  */
 
 type UploadItemStatus =
-  | "queued"
-  | "uploading"
-  | "completed"
-  | "error"
-  | "cancelled";
+  "queued" | "uploading" | "completed" | "error" | "cancelled";
 
 export interface UploadQueueItem {
   id: string;
