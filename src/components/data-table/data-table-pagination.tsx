@@ -1,7 +1,7 @@
 "use client";
 "use no memo";
 
-import type { Table } from "@tanstack/react-table";
+import type { ReactTable, RowData } from "@tanstack/react-table";
 import { cn } from "cn";
 import {
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import * as React from "react";
+import type { DataTableFeatures } from "@/components/data-table/features";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -19,50 +20,34 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface DataTablePaginationProps<TData> {
-  table: Table<TData>;
+interface DataTablePaginationProps<TData extends RowData> {
+  table: ReactTable<DataTableFeatures, TData>;
   pageSizeOptions?: number[];
   showSelectedCount?: boolean;
   totalCount?: number;
   className?: string;
 }
 
-export function DataTablePagination<TData>({
+export function DataTablePagination<TData extends RowData>({
   table,
   pageSizeOptions = [10, 20, 30, 50, 100],
   showSelectedCount = true,
   totalCount,
   className,
 }: DataTablePaginationProps<TData>) {
-  const pagination = table.getState().pagination;
-  const pageIndex = pagination?.pageIndex ?? 0;
-  const pageSize = pagination?.pageSize ?? 10;
+  const { pageIndex, pageSize } = table.state.pagination;
 
-  const selectedRows =
-    table.getFilteredSelectedRowModel?.()?.rows?.length ??
-    Object.keys(table.getState().rowSelection ?? {}).length;
-  const totalRows =
-    totalCount !== undefined
-      ? totalCount
-      : (table.getRowCount?.() ??
-        table.getFilteredRowModel?.()?.rows?.length ??
-        table.getCoreRowModel?.()?.rows?.length ??
-        0);
+  const selectedRows = table.getSelectedRowModel().rows.length;
+  const totalRows = totalCount ?? table.getRowCount();
 
   const pageCount =
     totalCount !== undefined
       ? Math.max(1, Math.ceil(totalRows / Math.max(1, pageSize)))
       : Math.max(1, table.getPageCount());
 
-  const canPreviousPage =
-    typeof table.getCanPreviousPage === "function"
-      ? table.getCanPreviousPage() || pageIndex > 0
-      : pageIndex > 0;
+  const canPreviousPage = pageIndex > 0;
 
-  const canNextPage =
-    typeof table.getCanNextPage === "function"
-      ? table.getCanNextPage() || pageIndex < pageCount - 1
-      : pageIndex < pageCount - 1;
+  const canNextPage = pageIndex < pageCount - 1;
 
   const startRow = totalRows === 0 ? 0 : pageIndex * pageSize + 1;
   const endRow = Math.min((pageIndex + 1) * pageSize, totalRows);
