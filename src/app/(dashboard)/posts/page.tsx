@@ -100,6 +100,7 @@ import {
   type PostSummary,
   updatePost,
 } from "@/lib/api/posts";
+import { runBulk } from "@/lib/bulk";
 
 function PostsContent() {
   const [posts, setPosts] = React.useState<PostSummary[]>([]);
@@ -251,31 +252,21 @@ function PostsContent() {
     const targets = selectedRows.map((r) => r.original);
     if (targets.length === 0) return;
 
-    try {
-      await Promise.all(
-        targets.map((post) => updatePost(post.slug, { is_published: publish })),
-      );
-      setPosts((prev) =>
-        prev.map((p) => {
-          if (targets.some((t) => t.slug === p.slug)) {
-            return { ...p, is_published: publish };
-          }
-          return p;
-        }),
-      );
-      setRowSelection({});
-      toast.success(
+    const updated = await runBulk(
+      targets,
+      (post) => updatePost(post.slug, { is_published: publish }),
+      (count) =>
         publish
-          ? `Published ${targets.length} selected articles`
-          : `Moved ${targets.length} selected articles to draft`,
-      );
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to update selected articles",
-      );
-    }
+          ? `Published ${count} selected article(s)`
+          : `Moved ${count} selected article(s) to draft`,
+    );
+    const updatedSlugs = new Set(updated.map((post) => post.slug));
+    setPosts((prev) =>
+      prev.map((p) =>
+        updatedSlugs.has(p.slug) ? { ...p, is_published: publish } : p,
+      ),
+    );
+    setRowSelection({});
   };
 
   // Bulk delete
@@ -284,22 +275,15 @@ function PostsContent() {
     const targets = selectedRows.map((r) => r.original);
     if (targets.length === 0) return;
 
-    try {
-      await Promise.all(targets.map((post) => deletePost(post.slug)));
-      setPosts((prev) =>
-        prev.filter((p) => !targets.some((t) => t.slug === p.slug)),
-      );
-      setRowSelection({});
-      toast.success(`Deleted ${targets.length} selected articles`);
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to delete selected articles",
-      );
-    } finally {
-      setIsBulkDeleting(false);
-    }
+    const deleted = await runBulk(
+      targets,
+      (post) => deletePost(post.slug),
+      (count) => `Deleted ${count} selected article(s)`,
+    );
+    const deletedSlugs = new Set(deleted.map((post) => post.slug));
+    setPosts((prev) => prev.filter((p) => !deletedSlugs.has(p.slug)));
+    setRowSelection({});
+    setIsBulkDeleting(false);
   };
 
   // Metrics
@@ -549,6 +533,7 @@ function PostsContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.slug,
     state: {
       sorting,
       columnFilters,
@@ -566,7 +551,7 @@ function PostsContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedRowsCount = Object.keys(rowSelection).length;
+  const selectedRowsCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="flex flex-col gap-6">
