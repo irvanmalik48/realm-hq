@@ -1,17 +1,11 @@
 "use client";
 
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   type PaginationState,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import {
   CheckCircle2,
@@ -39,6 +33,10 @@ import {
   DataTableColumnHeader,
   DataTablePagination,
 } from "@/components/data-table";
+import {
+  type DataTableColumn,
+  dataTableFeatures,
+} from "@/components/data-table/features";
 import {
   TableRowSkeleton,
   TableSkeleton,
@@ -109,9 +107,6 @@ function PostsContent() {
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "updated_at", desc: true },
   ]);
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    [],
-  );
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
@@ -294,7 +289,7 @@ function PostsContent() {
     return { total, published, draft, tagsCount: allTags.length };
   }, [posts, allTags]);
 
-  const columns = React.useMemo<ColumnDef<PostSummary>[]>(
+  const columns = React.useMemo<DataTableColumn<PostSummary>[]>(
     () => [
       {
         id: "select",
@@ -530,25 +525,20 @@ function PostsContent() {
     [handleTogglePublish],
   );
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data: filteredData,
     columns,
     getRowId: (row) => row.slug,
     state: {
       sorting,
-      columnFilters,
       rowSelection,
       pagination,
     },
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     onPaginationChange: setPagination,
-    getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
 
   const selectedRowsCount = table.getSelectedRowModel().rows.length;
