@@ -18,15 +18,14 @@ export async function GET(
   try {
     const { slug } = await params;
     const headers: Record<string, string> = { Accept: "application/json" };
-    const password =
-      req.headers.get("x-paste-password") ||
-      req.nextUrl.searchParams.get("password");
+    const password = req.headers.get("x-paste-password");
     if (password) {
       headers["X-Paste-Password"] = password;
     }
 
     const res = await fetch(
-      `${getApiBaseUrl()}/v1/pastes/${encodeURIComponent(slug)}`,
+      // Looking at a burn-after-read paste here must not use up its only view
+      `${getApiBaseUrl()}/v1/pastes/${encodeURIComponent(slug)}?hold_burn=true`,
       {
         method: "GET",
         headers,
