@@ -86,6 +86,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { copyText } from "@/lib/clipboard";
+import { exportData } from "@/lib/export";
 
 interface LogEntry {
   id: string;
@@ -193,33 +195,24 @@ function LogsContent() {
     }
   };
 
-  const copyAttributes = (jsonStr?: string) => {
+  const copyAttributes = async (jsonStr?: string) => {
     if (!jsonStr) return;
-    navigator.clipboard.writeText(jsonStr);
+    if (!(await copyText(jsonStr, "JSON attributes copied"))) return;
     setCopiedAttrs(true);
     setTimeout(() => setCopiedAttrs(false), 2000);
-    toast.success("JSON attributes copied");
   };
 
   const handleExportSelected = (format: "json" | "csv") => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedItems = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
-    const exportData = selectedItems.length > 0 ? selectedItems : logs;
+    const selectedItems = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
+    const exported = selectedItems.length > 0 ? selectedItems : logs;
 
-    if (format === "json") {
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `system-logs-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else {
-      const headers = [
+    exportData({
+      name: `system-logs-export-${new Date().toISOString().slice(0, 10)}`,
+      format,
+      data: exported,
+      headers: [
         "id",
         "timestamp",
         "level",
@@ -227,29 +220,19 @@ function LogsContent() {
         "trace_id",
         "span_id",
         "message",
-      ];
-      const rows = exportData.map((item) => [
-        `"${item.id}"`,
-        `"${item.timestamp}"`,
-        `"${item.level}"`,
-        `"${item.component || ""}"`,
-        `"${item.trace_id || ""}"`,
-        `"${item.span_id || ""}"`,
-        `"${item.message.replace(/"/g, '""')}"`,
-      ]);
-      const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `system-logs-export-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+      ],
+      toRow: (item) => [
+        item.id,
+        item.timestamp,
+        item.level,
+        item.component || "",
+        item.trace_id || "",
+        item.span_id || "",
+        item.message,
+      ],
+    });
     toast.success(
-      `Exported ${exportData.length} logs as ${format.toUpperCase()}`,
+      `Exported ${exported.length} logs as ${format.toUpperCase()}`,
     );
   };
 
@@ -422,8 +405,7 @@ function LogsContent() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    navigator.clipboard.writeText(item.message);
-                    toast.success("Log message copied");
+                    copyText(item.message, "Log message copied");
                   }}
                   className="text-xs cursor-pointer gap-2"
                 >
@@ -433,8 +415,7 @@ function LogsContent() {
                 {item.trace_id && (
                   <DropdownMenuItem
                     onClick={() => {
-                      navigator.clipboard.writeText(item.trace_id || "");
-                      toast.success("Trace ID copied");
+                      copyText(item.trace_id || "", "Trace ID copied");
                     }}
                     className="text-xs cursor-pointer gap-2"
                   >
@@ -462,6 +443,7 @@ function LogsContent() {
   const table = useReactTable({
     data: logs,
     columns,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       rowSelection,
@@ -477,7 +459,7 @@ function LogsContent() {
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const selectedCount = Object.keys(rowSelection).length;
+  const selectedCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="space-y-6">
