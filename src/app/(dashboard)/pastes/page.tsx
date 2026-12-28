@@ -112,6 +112,8 @@ import {
   fetchPastes,
   type PasteSummary,
 } from "@/lib/api/pastes";
+import { runBulk } from "@/lib/bulk";
+import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
 const SYNTAX_OPTIONS = [
@@ -263,14 +265,12 @@ function PastesContent() {
   };
 
   const handleCopy = React.useCallback((text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success(`Copied ${label} to clipboard`);
+    copyText(text, `Copied ${label} to clipboard`);
   }, []);
 
-  const handleCopySlug = React.useCallback((slug: string) => {
-    navigator.clipboard.writeText(slug);
+  const handleCopySlug = React.useCallback(async (slug: string) => {
+    if (!(await copyText(slug, `Copied slug "${slug}"`))) return;
     setCopiedSlug(slug);
-    toast.success(`Copied slug "${slug}"`);
     setTimeout(() => {
       setCopiedSlug(null);
     }, 2000);
@@ -343,17 +343,19 @@ function PastesContent() {
   };
 
   const handleBulkDelete = async () => {
-    const selectedIndices = Object.keys(rowSelection).map(Number);
-    const selectedPastes = selectedIndices
-      .map((idx) => table.getRowModel().rows[idx]?.original)
-      .filter(Boolean);
+    const selectedPastes = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
 
     if (selectedPastes.length === 0) return;
 
     setIsBulkDeleting(true);
     try {
-      await Promise.all(selectedPastes.map((p) => deletePaste(p.slug)));
-      toast.success(`Deleted ${selectedPastes.length} paste(s)`);
+      await runBulk(
+        selectedPastes,
+        (paste) => deletePaste(paste.slug),
+        (count) => `Deleted ${count} paste(s)`,
+      );
       setRowSelection({});
       setIsBulkDeleteOpen(false);
       await loadPastes(true);
@@ -685,6 +687,7 @@ function PastesContent() {
   const table = useReactTable({
     data: filteredData,
     columns,
+    getRowId: (row) => row.slug,
     state: {
       sorting,
       columnFilters,
@@ -702,7 +705,7 @@ function PastesContent() {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const selectedRowsCount = Object.keys(rowSelection).length;
+  const selectedRowsCount = table.getSelectedRowModel().rows.length;
 
   return (
     <div className="flex flex-col gap-6">
