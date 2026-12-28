@@ -1,6 +1,6 @@
 import { status as grpcStatus } from "@grpc/grpc-js";
 
-export function grpcStatusToHttpStatus(code?: number): number {
+function grpcStatusToHttpStatus(code?: number): number {
   switch (code) {
     case grpcStatus.OK:
       return 200;
@@ -30,7 +30,7 @@ export function grpcStatusToHttpStatus(code?: number): number {
   }
 }
 
-export interface GrpcErrorLike {
+interface GrpcErrorLike {
   code?: number;
   details?: string;
   message?: string;
@@ -42,6 +42,10 @@ export function formatGrpcError(err: unknown): {
 } {
   const e = err as GrpcErrorLike | undefined;
   const httpStatus = grpcStatusToHttpStatus(e?.code);
-  const message = e?.details || e?.message || "Internal server error";
+  // The raw text names internal addresses, which helps nobody outside
+  const message =
+    e?.code === grpcStatus.UNAVAILABLE
+      ? "Service is unavailable right now. Try again in a moment."
+      : e?.details || e?.message || "Internal server error";
   return { message, status: httpStatus };
 }
