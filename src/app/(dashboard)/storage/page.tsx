@@ -102,6 +102,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { copyText } from "@/lib/clipboard";
 import {
   downloadStorageFile,
   getPublicStorageUrl,
@@ -447,17 +448,15 @@ function StorageContent() {
     }
   };
 
-  const copyToClipboard = React.useCallback((text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = React.useCallback(async (text: string) => {
+    if (!(await copyText(text))) return;
     setCopiedPresign(true);
     setTimeout(() => setCopiedPresign(false), 2000);
-    toast.success("Copied to clipboard");
   }, []);
 
   const copyFileUrl = React.useCallback((file: FileItem) => {
     const fullUrl = getPublicStorageUrl(file);
-    navigator.clipboard.writeText(fullUrl);
-    toast.success("Public URL copied to clipboard");
+    copyText(fullUrl, "Public URL copied to clipboard");
   }, []);
 
   const handleDownload = React.useCallback((file: FileItem) => {
