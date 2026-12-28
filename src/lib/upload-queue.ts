@@ -5,7 +5,7 @@
  * retry capabilities, cancellation, and state notifications for dashboard UI.
  */
 
-export type UploadItemStatus =
+type UploadItemStatus =
   | "queued"
   | "uploading"
   | "completed"
