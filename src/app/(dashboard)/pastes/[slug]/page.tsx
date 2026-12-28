@@ -300,7 +300,7 @@ function PasteDetailContent() {
   };
 
   const handleDownload = () => {
-    if (!paste || !paste.content) return;
+    if (!paste?.content) return;
     const ext = SYNTAX_EXTENSIONS[paste.syntax.toLowerCase()] || "txt";
     const baseName = paste.title
       ? paste.title.trim().replace(/[^\w-]/g, "_")
@@ -756,6 +756,7 @@ function PasteDetailContent() {
                       className="shrink-0 select-none py-4 px-3 sm:px-4 text-right border-r border-border/40 text-muted-foreground/40 bg-muted/10 font-mono text-xs leading-relaxed min-w-[3rem] sm:min-w-[3.5rem]"
                     >
                       {lines.map((_, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a line number is its position
                         <div key={`line-num-${i + 1}`}>{i + 1}</div>
                       ))}
                     </div>
