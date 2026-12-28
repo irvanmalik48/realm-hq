@@ -31,7 +31,7 @@ export interface AdminRole {
   is_superadmin: boolean;
 }
 
-export interface AuthContextType {
+interface AuthContextType {
   user: User | null;
   /** Set when the user may use HQ at all. */
   admin: AdminRole | null;
