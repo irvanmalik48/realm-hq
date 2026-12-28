@@ -25,6 +25,8 @@ async function getJSON(
   token: string,
 ): Promise<{ status: number; body: Record<string, unknown> | null } | null> {
   try {
+    // Callers decide by the returned status
+    // react-doctor-disable-next-line react-doctor/no-fetch-response-used-without-status-check
     const res = await fetch(`${getApiBase()}${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       cache: "no-store",
