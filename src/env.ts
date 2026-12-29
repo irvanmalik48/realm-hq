@@ -4,11 +4,9 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     GRPC_API_URL: z.string().optional(),
-    API_TOKEN: z.string().optional(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    SUPERADMIN_EMAILS: z.string().optional(),
     REVALIDATION_SECRET: z.string().optional(),
     // Single sign-on through realm-api (the issuer defaults to the API base URL)
     OIDC_ISSUER: z.string().optional(),
