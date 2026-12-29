@@ -5,6 +5,7 @@ import {
   getHealthClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
+import { formatGrpcError } from "@/lib/grpc/errors";
 
 const SNAPSHOT_INTERVAL_MS = 1000;
 // Bound each connection; EventSource reconnects automatically.
@@ -58,9 +59,12 @@ export async function GET(req: NextRequest) {
           );
           enqueue(`data: ${JSON.stringify(data)}\n\n`);
         } catch (err: unknown) {
-          const msg =
-            err instanceof Error ? err.message : "Error fetching telemetry";
-          enqueue(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`);
+          const { message, status } = formatGrpcError(err);
+          enqueue(
+            `event: error\ndata: ${JSON.stringify({ error: message })}\n\n`,
+          );
+          // Asking again cannot help once the session or the permission is gone
+          if (status === 401 || status === 403) stop();
         }
         if (!isClosed) timer = setTimeout(tick, SNAPSHOT_INTERVAL_MS);
       };
