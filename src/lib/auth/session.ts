@@ -5,7 +5,7 @@ import { env } from "@/env";
 
 // HQ signs in through realm-api's OpenID Connect provider. The refresh and ID tokens live
 // in an encrypted HttpOnly cookie; the current access token is also mirrored into the
-// HttpOnly "realm_auth_token" cookie that every API route already forwards to realm-api.
+// HttpOnly access token cookie that every API route already forwards to realm-api.
 // src/proxy.ts keeps the two in step and refreshes the access token before it expires.
 
 export type Session = {
@@ -23,9 +23,17 @@ export type LoginFlow = {
   returnTo: string;
 };
 
-export const SESSION_COOKIE = "realm_hq_session";
-export const FLOW_COOKIE = "realm_hq_flow";
-export const ACCESS_COOKIE = "realm_auth_token";
+// Browsers only accept a "__Host-" cookie from HQ itself over HTTPS, so another app on
+// irvanma.eu.org cannot plant one here
+const PREFIX = env.NODE_ENV === "production" ? "__Host-" : "";
+export const SESSION_COOKIE = `${PREFIX}realm_hq_session`;
+export const FLOW_COOKIE = `${PREFIX}realm_hq_flow`;
+export const ACCESS_COOKIE = `${PREFIX}realm_auth_token`;
+
+/** Names used before the prefix; sign-in and sign-out remove what is left of them. */
+export const OLD_COOKIES = PREFIX
+  ? ["realm_hq_session", "realm_auth_token"]
+  : [];
 
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 export const FLOW_MAX_AGE = 10 * 60;
@@ -37,6 +45,23 @@ export const cookieOptions = (maxAge: number) => ({
   path: "/",
   maxAge,
 });
+
+/**
+ * Removes cookies. A plain delete leaves out Secure, and browsers ignore that for
+ * "__Host-" names.
+ */
+export function clearCookies(
+  store: {
+    set: (
+      name: string,
+      value: string,
+      options: ReturnType<typeof cookieOptions>,
+    ) => unknown;
+  },
+  ...names: string[]
+) {
+  for (const name of names) store.set(name, "", cookieOptions(0));
+}
 
 function key(): Uint8Array {
   if (!env.SESSION_SECRET) {
