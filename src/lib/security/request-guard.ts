@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
@@ -29,4 +31,27 @@ export function clientAddress(headers: Headers): string {
     headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     "unknown"
   );
+}
+
+/**
+ * Tells realm-api which visitor a server call is made for, so that its limits count
+ * visitors and not this server. HQ's client credentials vouch for the address. Empty when
+ * either is missing.
+ */
+export function visitorHeaders(
+  headers: Headers,
+  clientId: string,
+  clientSecret: string | undefined,
+): Record<string, string> {
+  const address =
+    headers.get("x-vercel-forwarded-for")?.trim() ||
+    headers.get("x-real-ip")?.trim() ||
+    "";
+  // A zone index (fe80::1%eth0) only means something on one machine
+  if (!clientSecret || !isIP(address) || address.includes("%")) return {};
+  const credentials = Buffer.from(`${clientId}:${clientSecret}`);
+  return {
+    "x-realm-client-ip": address,
+    "x-realm-client-auth": `Basic ${credentials.toString("base64")}`,
+  };
 }
