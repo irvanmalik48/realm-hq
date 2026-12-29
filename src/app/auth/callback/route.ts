@@ -9,9 +9,11 @@ import {
 import {
   ACCESS_COOKIE,
   accessCookieMaxAge,
+  clearCookies,
   cookieOptions,
   FLOW_COOKIE,
   type LoginFlow,
+  OLD_COOKIES,
   SESSION_COOKIE,
   SESSION_MAX_AGE,
   type Session,
@@ -47,14 +49,14 @@ export async function GET(request: NextRequest) {
     const failed = NextResponse.redirect(
       new URL("/auth/signed-out?error=sign-in-failed", appUrl()),
     );
-    failed.cookies.delete(FLOW_COOKIE);
+    clearCookies(failed.cookies, FLOW_COOKIE);
     return failed;
   }
 
   // returnTo passed safeReturnTo and comes from an encrypted cookie
   // react-doctor-disable-next-line react-doctor/clickjacking-redirect-risk
   const response = NextResponse.redirect(new URL(flow.returnTo, appUrl()));
-  response.cookies.delete(FLOW_COOKIE);
+  clearCookies(response.cookies, FLOW_COOKIE, ...OLD_COOKIES);
   response.cookies.set(
     SESSION_COOKIE,
     await seal(session, SESSION_MAX_AGE),
