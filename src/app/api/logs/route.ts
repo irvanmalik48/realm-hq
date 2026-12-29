@@ -1,11 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { intParam, routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
   getLogClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
-import { formatGrpcError } from "@/lib/grpc/errors";
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
     if (auth.error) return auth.error;
 
     const { searchParams } = new URL(req.url);
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
-    const offset = parseInt(searchParams.get("offset") || "0", 10);
+    const limit = intParam(searchParams, "limit", 50, 500);
+    const offset = intParam(searchParams, "offset", 0, 10_000_000);
     const level = searchParams.get("level") || "";
     const search = searchParams.get("search") || "";
     const traceId = searchParams.get("trace_id") || "";
@@ -37,8 +37,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to fetch logs");
   }
 }
 
@@ -68,7 +67,6 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to delete logs");
   }
 }
