@@ -1,11 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
   getHealthClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
-import { formatGrpcError } from "@/lib/grpc/errors";
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,7 +23,6 @@ export async function GET(req: NextRequest) {
     );
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to fetch telemetry");
   }
 }
