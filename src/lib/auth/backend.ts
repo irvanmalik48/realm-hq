@@ -1,4 +1,5 @@
 import { env } from "@/env";
+import { currentVisitorHeaders } from "@/lib/security/visitor";
 
 /** Base URL of the realm-api REST server, used for server-to-server calls. */
 export function getApiBase(): string {
@@ -28,8 +29,13 @@ async function getJSON(
     // Callers decide by the returned status
     // react-doctor-disable-next-line react-doctor/no-fetch-response-used-without-status-check
     const res = await fetch(`${getApiBase()}${path}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(await currentVisitorHeaders()),
+      },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     const body = (await res.json().catch(() => null)) as Record<
