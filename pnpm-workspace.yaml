@@ -3,7 +3,9 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
 
-# Give a hijacked release a day to be noticed before it can be installed
+# A day is enough for a hijacked release to be noticed without holding back
+# security fixes for a week
+# nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
 minimumReleaseAge: 1440
 blockExoticSubdeps: true
 
