@@ -6,7 +6,6 @@ import { env } from "@/env";
 
 function getGrpcTarget(): string {
   if (env.GRPC_API_URL) return env.GRPC_API_URL;
-  if (process.env.GRPC_API_URL) return process.env.GRPC_API_URL;
   return process.env.NODE_ENV === "development"
     ? "127.0.0.1:50051"
     : "realm-api:50051";
@@ -77,15 +76,14 @@ function createClient(
     throw new Error(`Service ${serviceName} not found in ${protoFile}`);
   }
   const rawTarget = getGrpcTarget().trim();
+  const target = rawTarget.replace(/^https?:\/\//, "");
+  // Calls carry the user's access token, so only this machine and names on a private
+  // container network (no dots) may be reached without TLS
+  const host = target.replace(/:\d+$/, "");
   const isSecure =
     rawTarget.startsWith("https://") ||
-    rawTarget.endsWith(":443") ||
-    (!rawTarget.includes(":") &&
-      !rawTarget.includes("localhost") &&
-      !rawTarget.includes("127.0.0.1") &&
-      !rawTarget.includes("realm-api"));
-
-  const target = rawTarget.replace(/^https?:\/\//, "");
+    target.endsWith(":443") ||
+    (host !== "127.0.0.1" && host.includes("."));
   const credentials = isSecure
     ? grpc.credentials.createSsl()
     : grpc.credentials.createInsecure();
@@ -161,21 +159,10 @@ export function getTokenClient() {
 
 export function createMetadata(options?: {
   token?: string | null;
-  apiToken?: string | null;
-  ip?: string;
-  userAgent?: string;
 }): grpc.Metadata {
   const metadata = new grpc.Metadata();
   if (options?.token) {
     metadata.set("authorization", `Bearer ${options.token}`);
-  } else if (options?.apiToken) {
-    metadata.set("authorization", `Bearer ${options.apiToken}`);
-  }
-  if (options?.ip) {
-    metadata.set("x-forwarded-for", options.ip);
-  }
-  if (options?.userAgent) {
-    metadata.set("user-agent", options.userAgent);
   }
   return metadata;
 }
