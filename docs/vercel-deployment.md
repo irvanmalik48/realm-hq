@@ -15,8 +15,6 @@ In your **Vercel Project Settings** &rarr; **Environment Variables**, configure 
 | `NEXT_PUBLIC_API_URL`   | `https://api.irvanma.eu.org`         | Public HTTPS REST backend URL                              |
 | `NEXT_PUBLIC_BLOG_URL`  | `https://irvanma.eu.org`             | Main public blog site (`realm-reference`)                  |
 | `GRPC_API_URL`          | `api.irvanma.eu.org:443`             | Secure gRPC endpoint (SSL/TLS enabled)                     |
-| `API_TOKEN`             | `realm_tok_...`                      | Admin service token generated via `realm-api`              |
-| `SUPERADMIN_EMAILS`     | `admin@example.com`                  | Comma-separated superadmin emails                          |
 | `REVALIDATION_SECRET`   | _(random 32-byte hex)_               | Shared secret between HQ and blog for instant cache purges |
 | `OIDC_ISSUER`           | `https://api.irvanma.eu.org`         | realm-api, which is the OpenID Connect provider            |
 | `HQ_CLIENT_ID`          | `realm-hq`                           | OIDC client id registered in realm-api                     |
