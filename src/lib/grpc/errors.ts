@@ -31,6 +31,7 @@ function grpcStatusToHttpStatus(code?: number): number {
 }
 
 interface GrpcErrorLike {
+  metadata?: { get(key: string): unknown[] };
   code?: number;
   details?: string;
   message?: string;
@@ -39,13 +40,24 @@ interface GrpcErrorLike {
 export function formatGrpcError(err: unknown): {
   message: string;
   status: number;
+  /** Seconds to wait, when realm-api refused the call for being over a limit. */
+  retryAfter?: string;
 } {
   const e = err as GrpcErrorLike | undefined;
   const httpStatus = grpcStatusToHttpStatus(e?.code);
-  // The raw text names internal addresses, which helps nobody outside
+  // Raw text of server-side failures can name internal addresses or queries
+  if (httpStatus >= 500) console.error("realm-api call failed:", err);
   const message =
-    e?.code === grpcStatus.UNAVAILABLE
+    httpStatus === 503
       ? "Service is unavailable right now. Try again in a moment."
-      : e?.details || e?.message || "Internal server error";
-  return { message, status: httpStatus };
+      : httpStatus === 504
+        ? "The service took too long to answer. Try again in a moment."
+        : httpStatus >= 500
+          ? "Internal server error"
+          : e?.details || "Request failed";
+  const [wait] =
+    httpStatus === 429 ? (e?.metadata?.get("retry-after") ?? []) : [];
+  const retryAfter =
+    typeof wait === "string" && /^\d+$/.test(wait) ? wait : undefined;
+  return { message, status: httpStatus, retryAfter };
 }
