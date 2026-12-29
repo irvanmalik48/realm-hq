@@ -12,10 +12,11 @@ import {
 // Starts sign-in through realm-api. PKCE, state and nonce are kept in a short-lived
 // encrypted cookie and checked again in /auth/callback.
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
   const returnTo = safeReturnTo(
     // safeReturnTo only lets same-origin paths through
     // react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action
-    new URL(request.url).searchParams.get("returnTo"),
+    searchParams.get("returnTo"),
   );
   const codeVerifier = client.randomPKCECodeVerifier();
   const state = client.randomState();
@@ -38,6 +39,8 @@ export async function GET(request: Request) {
     code_challenge_method: "S256",
     state,
     nonce,
+    // Asks for the password even when the user is still signed in
+    ...(searchParams.has("confirm") && { prompt: "login" }),
   });
 
   const response = NextResponse.redirect(authorizationUrl);
