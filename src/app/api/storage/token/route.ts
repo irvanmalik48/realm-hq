@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getApiBase } from "@/lib/auth/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
+import { currentVisitorHeaders } from "@/lib/security/visitor";
 
 /**
  * Hands the browser a short-lived, upload-only token for direct uploads to the backend
@@ -20,8 +21,10 @@ export async function POST(req: NextRequest) {
       headers: {
         Authorization: `Bearer ${auth.token}`,
         Accept: "application/json",
+        ...(await currentVisitorHeaders()),
       },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
