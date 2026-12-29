@@ -1,5 +1,5 @@
 import nextPlugin from "@next/eslint-plugin-next";
-import reactCompiler from "eslint-plugin-react-compiler";
+import reactHooks from "eslint-plugin-react-hooks";
 import regexp from "eslint-plugin-regexp";
 import tseslint from "typescript-eslint";
 
@@ -28,12 +28,15 @@ export default [
     },
     plugins: {
       "@next/next": nextPlugin,
-      "react-compiler": reactCompiler,
+      "react-hooks": reactHooks,
     },
     rules: {
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
-      "react-compiler/react-compiler": "error",
+      ...reactHooks.configs.recommended.rules,
+      // Loading data on mount and TanStack Table are deliberate here
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/incompatible-library": "off",
     },
   },
 ];
