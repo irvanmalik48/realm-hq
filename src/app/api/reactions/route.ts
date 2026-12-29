@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
@@ -97,7 +98,6 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to delete reactions");
   }
 }
