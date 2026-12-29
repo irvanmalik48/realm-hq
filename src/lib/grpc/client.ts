@@ -3,6 +3,7 @@ import path from "node:path";
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import { env } from "@/env";
+import { currentVisitorHeaders } from "@/lib/security/visitor";
 
 function getGrpcTarget(): string {
   if (env.GRPC_API_URL) return env.GRPC_API_URL;
@@ -170,13 +171,16 @@ export function createMetadata(options?: {
 // Every unary call gets a deadline so a hung backend cannot pile up pending requests.
 const DEFAULT_GRPC_TIMEOUT_MS = 15_000;
 
-export function promisifyUnary<TReq, TRes>(
+export async function promisifyUnary<TReq, TRes>(
   client: DynamicGrpcClient,
   methodName: string,
   request: TReq,
   metadata: grpc.Metadata = new grpc.Metadata(),
   timeoutMs: number = DEFAULT_GRPC_TIMEOUT_MS,
 ): Promise<TRes> {
+  const visitor = Object.entries(await currentVisitorHeaders());
+  for (const [name, value] of visitor) metadata.set(name, value);
+
   return new Promise((resolve, reject) => {
     const fn = client[methodName] as (
       req: TReq,
