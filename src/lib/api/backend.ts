@@ -9,7 +9,7 @@ const API_TIMEOUT_MS = 15_000;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
 
 /** A request HQ refuses itself, with a message that is safe to show. */
-export class RequestError extends Error {
+class RequestError extends Error {
   readonly status: number;
 
   constructor(message: string, status = 400) {
