@@ -4,6 +4,7 @@ import * as client from "openid-client";
 import { env } from "@/env";
 import { getApiBase } from "@/lib/auth/backend";
 import type { Session } from "@/lib/auth/session";
+import { currentVisitorHeaders } from "@/lib/security/visitor";
 
 // How long an expired session survives failed refreshes, e.g. while realm-api restarts
 const OUTAGE_GRACE_MS = 10 * 60_000;
@@ -22,6 +23,18 @@ export function appUrl(): string {
       : "http://localhost:3000")
   ).replace(/\/+$/, "");
 }
+
+/** Adds the visitor's address to calls to the issuer, and to no other host. */
+const fetchAsVisitor: client.CustomFetch = async (url, options) => {
+  const toIssuer = new URL(url).origin === new URL(issuerUrl()).origin;
+  const visitor = toIssuer ? await currentVisitorHeaders() : {};
+  return fetch(url, {
+    ...options,
+    body: options.body as BodyInit,
+    headers: { ...options.headers, ...visitor },
+    redirect: "manual",
+  });
+};
 
 /** HQ's OIDC client configuration, discovered once per server instance. */
 export function oidcConfig(): Promise<client.Configuration> {
@@ -44,6 +57,7 @@ export function oidcConfig(): Promise<client.Configuration> {
       )
       .then((config) => {
         config.timeout = REQUEST_TIMEOUT_SECONDS;
+        config[client.customFetch] = fetchAsVisitor;
         return config;
       })
       .catch((error: unknown) => {
