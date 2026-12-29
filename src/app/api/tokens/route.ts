@@ -1,11 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { readJson, requiredParam, routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
   getTokenClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
-import { formatGrpcError } from "@/lib/grpc/errors";
+
+// Scopes have no default: a token must never get full access because a field was left out
+const newToken = z.object({
+  name: z.string().trim().min(1).max(200),
+  scopes: z.array(z.string().min(1).max(100)).min(1).max(100),
+  rate_limit_rpm: z.int().min(1).max(100_000).default(60),
+  expires_in_seconds: z.int().positive().optional(),
+});
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,8 +27,7 @@ export async function GET(req: NextRequest) {
     const data = await promisifyUnary(client, "ListTokens", {}, metadata);
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to fetch tokens");
   }
 }
 
@@ -28,27 +36,16 @@ export async function POST(req: NextRequest) {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
 
-    const body = await req.json();
+    const body = await readJson(req, newToken);
 
     const client = getTokenClient();
     const metadata = createMetadata({ token: auth.token });
 
-    const data = await promisifyUnary(
-      client,
-      "CreateToken",
-      {
-        name: body.name,
-        scopes: body.scopes || ["*"],
-        rate_limit_rpm: body.rate_limit_rpm || 60,
-        expires_in_seconds: body.expires_in_seconds || undefined,
-      },
-      metadata,
-    );
+    const data = await promisifyUnary(client, "CreateToken", body, metadata);
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to create token");
   }
 }
 
@@ -57,15 +54,7 @@ export async function DELETE(req: NextRequest) {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
 
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "id parameter is required" },
-        { status: 400 },
-      );
-    }
+    const id = requiredParam(req.nextUrl.searchParams, "id");
 
     const client = getTokenClient();
     const metadata = createMetadata({ token: auth.token });
@@ -73,7 +62,6 @@ export async function DELETE(req: NextRequest) {
     const data = await promisifyUnary(client, "RevokeToken", { id }, metadata);
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to revoke token");
   }
 }
