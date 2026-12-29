@@ -1,58 +1,32 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { env } from "@/env";
+import { callApi, routeError } from "@/lib/api/backend";
 
-function getApiBaseUrl(): string {
-  return (
-    process.env.API_URL ||
-    env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:8080"
-  );
-}
+const TEXT_HEADERS = {
+  "Content-Type": "text/plain; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+};
 
+// Public on purpose: HQ's "Copy raw link" is meant to be shared
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
     const { slug } = await params;
-    const headers: Record<string, string> = {};
     const password = req.headers.get("x-paste-password");
-    if (password) {
-      headers["X-Paste-Password"] = password;
-    }
-
-    const res = await fetch(
-      `${getApiBaseUrl()}/v1/pastes/${encodeURIComponent(slug)}/raw`,
-      {
-        method: "GET",
-        headers,
-        cache: "no-store",
-      },
-    );
+    const res = await callApi(`/v1/pastes/${encodeURIComponent(slug)}/raw`, {
+      headers: password ? { "X-Paste-Password": password } : undefined,
+    });
 
     if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
       return new NextResponse("Paste not found or expired", {
         status: res.status,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        headers: TEXT_HEADERS,
       });
     }
-
-    const content = await res.text();
-    return new NextResponse(content, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
+    return new NextResponse(await res.text(), { headers: TEXT_HEADERS });
   } catch (err) {
-    return new NextResponse(
-      err instanceof Error ? err.message : "Failed to fetch raw paste",
-      {
-        status: 500,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      },
-    );
+    return routeError(err, "Failed to fetch raw paste");
   }
 }
