@@ -56,7 +56,6 @@ cp .env.example .env.local
 Key settings to review:
 
 - `GRPC_API_URL`: Address of the backend gRPC server (for example, `127.0.0.1:50051`).
-- `API_TOKEN`: An administrative API token created via `cmd/token` in `realm-api`.
 - `NEXT_PUBLIC_API_URL`: HTTP REST address of `realm-api` for direct file uploads, avatar assets, and browser requests (for example, `http://localhost:8080`).
 - `HQ_CLIENT_SECRET` and `SESSION_SECRET`: sign-in through realm-api. Register HQ there first (`-dev` allows the `http://localhost` redirect):
 
@@ -88,8 +87,6 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `NEXT_PUBLIC_API_URL`   | Public HTTPS REST backend URL for client-side uploads and queries                 |
 | `NEXT_PUBLIC_BLOG_URL`  | Web address of the main blog site for revalidation                                |
 | `GRPC_API_URL`          | Internal gRPC address of `realm-api` (for example, `api.irvanma.eu.org:443`)      |
-| `API_TOKEN`             | Administrative API token used to authenticate gRPC requests                       |
-| `SUPERADMIN_EMAILS`     | Comma-separated list of emails granted initial superadmin access                  |
 | `OIDC_ISSUER`           | realm-api base URL used as the OpenID Connect issuer (defaults to the API URL)    |
 | `HQ_CLIENT_ID`          | OIDC client id registered in realm-api (default `realm-hq`)                       |
 | `HQ_CLIENT_SECRET`      | Secret printed by `oidc-client-create` for that client                            |
