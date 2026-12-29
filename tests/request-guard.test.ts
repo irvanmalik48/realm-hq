@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   clientAddress,
   isForgedWrite,
+  visitorHeaders,
 } from "../src/lib/security/request-guard.ts";
 
 const own = ["https://hq.irvanma.eu.org"];
@@ -51,4 +52,30 @@ test("reads the visitor's address from the platform headers", () => {
   );
   assert.equal(address({ "x-forwarded-for": "2.2.2.2, 3.3.3.3" }), "2.2.2.2");
   assert.equal(address({}), "unknown");
+});
+
+test("realm-api is told one valid visitor address", () => {
+  const address = (headers: Record<string, string>, secret?: string) =>
+    visitorHeaders(new Headers(headers), "realm-hq", secret)[
+      "x-realm-client-ip"
+    ];
+  const real = { "x-real-ip": "2001:db8::1" };
+  assert.equal(address(real, "s"), "2001:db8::1");
+  assert.equal(
+    address({ ...real, "x-vercel-forwarded-for": "203.0.113.7" }, "s"),
+    "203.0.113.7",
+  );
+  assert.equal(address(real), undefined);
+  assert.equal(address({ "x-forwarded-for": "203.0.113.7" }, "s"), undefined);
+  for (const bad of ["203.0.113.7, 198.51.100.1", "fe80::1%eth0", "nope"]) {
+    assert.equal(address({ "x-real-ip": bad }, "s"), undefined);
+  }
+});
+
+test("HQ's client credentials vouch for the address", () => {
+  const headers = new Headers({ "x-real-ip": "203.0.113.7" });
+  assert.equal(
+    visitorHeaders(headers, "id", "secret")["x-realm-client-auth"],
+    "Basic aWQ6c2VjcmV0",
+  );
 });
