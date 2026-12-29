@@ -294,8 +294,10 @@ html.lenis body {
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*) {
-    animation-duration: 0s;
-    animation-delay: 0s;
+    /* biome-ignore lint/complexity/noImportantStyles: class selectors outrank the universal one */
+    animation-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: class selectors outrank the universal one */
+    animation-delay: 0s !important;
   }
 }
 
