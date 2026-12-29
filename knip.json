@@ -6,7 +6,8 @@
       "src/app/**/{page,layout,loading,error,not-found,route,default,robots,sitemap}.{js,jsx,ts,tsx}"
     ]
   },
-  "project": ["src/**/*.{ts,tsx}"],
+  "entry": ["tests/*.test.ts"],
+  "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
   "ignore": ["src/components/ui/**"],
   "ignoreDependencies": [
     "react-day-picker",
