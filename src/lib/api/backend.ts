@@ -127,9 +127,14 @@ export async function callApi(
   });
 }
 
-function refusal(error: string, status: number, retryAfter?: string | null) {
+function refusal(
+  error: string,
+  status: number,
+  retryAfter?: string | null,
+  code?: string,
+) {
   return NextResponse.json(
-    { error },
+    { error, code },
     {
       status,
       headers: retryAfter ? { "Retry-After": retryAfter } : undefined,
@@ -153,6 +158,8 @@ export async function relayJson(
     typeof message === "string" ? message : fallback,
     res.status,
     retryAfter,
+    // The one code pages act on: they offer to sign in again
+    data?.code === "reauth_required" ? data.code : undefined,
   );
 }
 
