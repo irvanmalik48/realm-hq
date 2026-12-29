@@ -8,6 +8,8 @@ import type { Session } from "@/lib/auth/session";
 // How long an expired session survives failed refreshes, e.g. while realm-api restarts
 const OUTAGE_GRACE_MS = 10 * 60_000;
 
+const REQUEST_TIMEOUT_SECONDS = 10;
+
 let configPromise: Promise<client.Configuration> | null = null;
 
 const issuerUrl = () => (env.OIDC_ISSUER || getApiBase()).replace(/\/+$/, "");
@@ -40,6 +42,10 @@ export function oidcConfig(): Promise<client.Configuration> {
           ? { execute: [client.allowInsecureRequests] }
           : undefined,
       )
+      .then((config) => {
+        config.timeout = REQUEST_TIMEOUT_SECONDS;
+        return config;
+      })
       .catch((error: unknown) => {
         configPromise = null;
         throw error;
@@ -83,6 +89,9 @@ export async function refreshSession(
       await oidcConfig(),
       session.refreshToken,
     );
+    // A refresh must never turn the session into someone else's
+    const sub = tokens.claims()?.sub;
+    if (sub && sub !== session.sub) return null;
     return sessionFromTokens(tokens, session);
   } catch (error) {
     const refused =
