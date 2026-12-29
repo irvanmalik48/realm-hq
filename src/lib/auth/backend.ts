@@ -30,6 +30,7 @@ async function getJSON(
     const res = await fetch(`${getApiBase()}${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     const body = (await res.json().catch(() => null)) as Record<
       string,
