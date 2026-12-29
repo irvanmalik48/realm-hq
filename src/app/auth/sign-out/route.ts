@@ -4,6 +4,8 @@ import * as client from "openid-client";
 import { appUrl, oidcConfig, signedOutUri } from "@/lib/auth/oidc";
 import {
   ACCESS_COOKIE,
+  clearCookies,
+  OLD_COOKIES,
   SESSION_COOKIE,
   type Session,
   unseal,
@@ -14,8 +16,7 @@ import {
 export async function POST() {
   const store = await cookies();
   const session = await unseal<Session>(store.get(SESSION_COOKIE)?.value);
-  store.delete(SESSION_COOKIE);
-  store.delete(ACCESS_COOKIE);
+  clearCookies(store, SESSION_COOKIE, ACCESS_COOKIE, ...OLD_COOKIES);
 
   if (!session) {
     return NextResponse.redirect(new URL("/auth/signed-out", appUrl()), 303);
