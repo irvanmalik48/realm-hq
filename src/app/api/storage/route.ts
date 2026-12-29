@@ -1,14 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { intParam, requiredParam, routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
   getStorageClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
-import { formatGrpcError } from "@/lib/grpc/errors";
 
 // Uploads carry the whole file in one unary call, so allow longer than the default deadline.
 const UPLOAD_TIMEOUT_MS = 120_000;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+// Multipart bodies carry a little more than the file itself
+const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024;
+
+function decodeFilename(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -29,8 +40,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(stats);
     }
 
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
-    const offset = parseInt(searchParams.get("offset") || "0", 10);
+    const limit = intParam(searchParams, "limit", 20, 500);
+    const offset = intParam(searchParams, "offset", 0, 10_000_000);
     const search = searchParams.get("search") || "";
     const backend = searchParams.get("backend") || "";
 
@@ -48,8 +59,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to fetch files");
   }
 }
 
@@ -57,6 +67,14 @@ export async function POST(req: NextRequest) {
   try {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
+
+    // Checked before the body is read into memory
+    if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "File exceeds the 50 MB maximum upload limit" },
+        { status: 413 },
+      );
+    }
 
     const contentType = req.headers.get("content-type") || "";
     const lowerContentType = contentType.toLowerCase();
@@ -80,16 +98,16 @@ export async function POST(req: NextRequest) {
 
     if (lowerContentType.includes("multipart/form-data")) {
       const formData = await req.formData();
-      const file = formData.get("file") as File | null;
+      const file = formData.get("file");
 
-      if (!file) {
+      if (!(file instanceof File)) {
         return NextResponse.json(
           { error: "No file provided" },
           { status: 400 },
         );
       }
 
-      if (file.size > 50 * 1024 * 1024) {
+      if (file.size > MAX_UPLOAD_BYTES) {
         return NextResponse.json(
           {
             error: `File exceeds the 50 MB maximum upload limit (${(file.size / (1024 * 1024)).toFixed(1)} MB)`,
@@ -111,7 +129,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (bytes.byteLength > 50 * 1024 * 1024) {
+      if (bytes.byteLength > MAX_UPLOAD_BYTES) {
         return NextResponse.json(
           {
             error: `File exceeds the 50 MB maximum upload limit (${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MB)`,
@@ -127,7 +145,7 @@ export async function POST(req: NextRequest) {
           /filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i,
         );
         if (match?.[1]) {
-          filename = decodeURIComponent(match[1]);
+          filename = decodeFilename(match[1]);
         }
       }
       if (filename === "upload.bin") {
@@ -159,8 +177,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to upload file");
   }
 }
 
@@ -169,15 +186,7 @@ export async function DELETE(req: NextRequest) {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
 
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "id parameter is required" },
-        { status: 400 },
-      );
-    }
+    const id = requiredParam(req.nextUrl.searchParams, "id");
 
     const client = getStorageClient();
     const metadata = createMetadata({ token: auth.token });
@@ -185,7 +194,6 @@ export async function DELETE(req: NextRequest) {
     const data = await promisifyUnary(client, "DeleteFile", { id }, metadata);
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to delete file");
   }
 }
