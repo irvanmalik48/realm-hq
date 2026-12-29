@@ -1,25 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { identifier, readJson, routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 import {
   createMetadata,
   getStorageClient,
   promisifyUnary,
 } from "@/lib/grpc/client";
-import { formatGrpcError } from "@/lib/grpc/errors";
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+const presignRequest = z.object({
+  id: identifier,
+  expiry_seconds: z.int().min(60).max(WEEK_SECONDS).default(3600),
+});
 
 export async function POST(req: NextRequest) {
   try {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
 
-    const body = await req.json();
-
-    if (!body.id) {
-      return NextResponse.json(
-        { error: "File ID is required" },
-        { status: 400 },
-      );
-    }
+    const body = await readJson(req, presignRequest);
 
     const client = getStorageClient();
     const metadata = createMetadata({ token: auth.token });
@@ -27,16 +27,12 @@ export async function POST(req: NextRequest) {
     const data = await promisifyUnary(
       client,
       "GeneratePresignedUrl",
-      {
-        id: body.id,
-        expiry_seconds: body.expiry_seconds || 3600,
-      },
+      body,
       metadata,
     );
 
     return NextResponse.json(data);
   } catch (err) {
-    const { message, status } = formatGrpcError(err);
-    return NextResponse.json({ error: message }, { status });
+    return routeError(err, "Failed to create link");
   }
 }
