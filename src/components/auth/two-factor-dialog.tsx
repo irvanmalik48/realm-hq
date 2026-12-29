@@ -44,6 +44,24 @@ interface SetupData {
   otpauth_url: string;
 }
 
+function showRefusal(
+  title: string,
+  data: { error?: string; code?: string },
+  fallback: string,
+) {
+  toast.error(title, {
+    description: data.error || fallback,
+    // realm-api wants a recent sign-in before it changes how the account is protected
+    action: data.code === "reauth_required" && {
+      label: "Sign in again",
+      onClick: () => {
+        const returnTo = encodeURIComponent(window.location.pathname);
+        window.location.assign(`/auth/sign-in?confirm=1&returnTo=${returnTo}`);
+      },
+    },
+  });
+}
+
 export function TwoFactorDialog({
   trigger,
   open: controlledOpen,
@@ -79,9 +97,7 @@ export function TwoFactorDialog({
       const res = await fetch("/api/auth/2fa/setup", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        toast.error("Setup Error", {
-          description: data.error || "Failed to initialize 2FA setup.",
-        });
+        showRefusal("Setup Error", data, "Failed to initialize 2FA setup.");
         return;
       }
       setSetupData(data);
@@ -124,9 +140,7 @@ export function TwoFactorDialog({
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error("Activation Failed", {
-          description: data.error || "Invalid verification code.",
-        });
+        showRefusal("Activation Failed", data, "Invalid verification code.");
         return;
       }
 
@@ -163,9 +177,7 @@ export function TwoFactorDialog({
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error("Disable Failed", {
-          description: data.error || "Incorrect confirmation password.",
-        });
+        showRefusal("Disable Failed", data, "Incorrect confirmation password.");
         return;
       }
 
