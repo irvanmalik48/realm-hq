@@ -1,90 +1,39 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { env } from "@/env";
+import type { NextRequest } from "next/server";
+import { callApi, relayJson, routeError } from "@/lib/api/backend";
 import { requireAuth } from "@/lib/auth/server-auth";
 
-function getApiBaseUrl(): string {
-  return (
-    process.env.API_URL ||
-    env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:8080"
-  );
-}
+type Context = { params: Promise<{ slug: string }> };
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ slug: string }> },
-) {
-  try {
-    const { slug } = await params;
-    const headers: Record<string, string> = { Accept: "application/json" };
-    const password = req.headers.get("x-paste-password");
-    if (password) {
-      headers["X-Paste-Password"] = password;
-    }
-
-    const res = await fetch(
-      // Looking at a burn-after-read paste here must not use up its only view
-      `${getApiBaseUrl()}/v1/pastes/${encodeURIComponent(slug)}?hold_burn=true`,
-      {
-        method: "GET",
-        headers,
-        cache: "no-store",
-      },
-    );
-
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => null);
-      return NextResponse.json(
-        { error: errorData?.error || errorData?.message || res.statusText },
-        { status: res.status },
-      );
-    }
-
-    const data = await res.json().catch(() => null);
-    return NextResponse.json(data);
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to fetch paste" },
-      { status: 500 },
-    );
-  }
-}
-
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: Promise<{ slug: string }> },
-) {
+export async function GET(req: NextRequest, { params }: Context) {
   try {
     const auth = requireAuth(req);
     if (auth.error) return auth.error;
 
     const { slug } = await params;
-    const res = await fetch(
-      `${getApiBaseUrl()}/v1/pastes/${encodeURIComponent(slug)}`,
-      {
-        method: "DELETE",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${auth.token}`,
-        },
-      },
+    const password = req.headers.get("x-paste-password");
+    // Looking at a burn-after-read paste here must not use up its only view
+    const res = await callApi(
+      `/v1/pastes/${encodeURIComponent(slug)}?hold_burn=true`,
+      { headers: password ? { "X-Paste-Password": password } : undefined },
     );
-
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => null);
-      return NextResponse.json(
-        { error: errorData?.error || errorData?.message || res.statusText },
-        { status: res.status },
-      );
-    }
-
-    const data = await res.json().catch(() => null);
-    return NextResponse.json(data || { success: true });
+    return relayJson(res, "Failed to fetch paste");
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to delete paste" },
-      { status: 500 },
-    );
+    return routeError(err, "Failed to fetch paste");
+  }
+}
+
+export async function DELETE(req: NextRequest, { params }: Context) {
+  try {
+    const auth = requireAuth(req);
+    if (auth.error) return auth.error;
+
+    const { slug } = await params;
+    const res = await callApi(`/v1/pastes/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+      token: auth.token,
+    });
+    return relayJson(res, "Failed to delete paste");
+  } catch (err) {
+    return routeError(err, "Failed to delete paste");
   }
 }
