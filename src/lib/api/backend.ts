@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getApiBase } from "@/lib/auth/backend";
 import { formatGrpcError } from "@/lib/grpc/errors";
+import { currentVisitorHeaders } from "@/lib/security/visitor";
 
 const API_TIMEOUT_MS = 15_000;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -106,7 +107,7 @@ type ApiRequest = {
 };
 
 /** Calls realm-api's REST interface with a deadline. */
-export function callApi(
+export async function callApi(
   path: string,
   { token, method = "GET", body, headers }: ApiRequest = {},
 ): Promise<Response> {
@@ -117,9 +118,11 @@ export function callApi(
       ...(body !== undefined && { "Content-Type": "application/json" }),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...headers,
+      ...(await currentVisitorHeaders()),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
 }
