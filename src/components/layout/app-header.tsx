@@ -192,7 +192,10 @@ export function AppHeader() {
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="h-4" />
+        <Separator
+          orientation="vertical"
+          className="h-4 data-vertical:self-center"
+        />
         <React.Suspense
           fallback={
             <Breadcrumb className="truncate">
