@@ -3,6 +3,7 @@
 import { Search, Settings, X } from "lucide-react";
 import * as React from "react";
 import { AppearanceSettingsCard } from "@/components/settings/appearance-settings-card";
+import { CursorSettingsCard } from "@/components/settings/cursor-settings-card";
 import { ProfileSettingsCard } from "@/components/settings/profile-settings-card";
 import { ScrollSettingsCard } from "@/components/settings/scroll-settings-card";
 
@@ -19,7 +20,7 @@ export default function SettingsPage() {
             Settings
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Customize appearance, scrolling behavior, and profile preferences.
+            Customize appearance, scrolling, cursor, and profile preferences.
           </p>
         </div>
 
@@ -52,6 +53,7 @@ export default function SettingsPage() {
         <ProfileSettingsCard searchQuery={searchQuery} />
         <AppearanceSettingsCard searchQuery={searchQuery} />
         <ScrollSettingsCard searchQuery={searchQuery} />
+        <CursorSettingsCard searchQuery={searchQuery} />
       </div>
     </div>
   );
