@@ -49,7 +49,10 @@ export function UploadQueueWidget() {
     totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-88 sm:w-96 rounded-xl border border-border bg-card/95 backdrop-blur-md shadow-2xl transition-[box-shadow,background-color] duration-300 overflow-hidden text-card-foreground">
+    <div
+      style={{ viewTransitionName: "site-uploads" }}
+      className="fixed bottom-4 right-4 z-50 w-88 sm:w-96 rounded-xl border border-border bg-card/95 backdrop-blur-md shadow-2xl transition-[box-shadow,background-color] duration-300 overflow-hidden text-card-foreground"
+    >
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-border/60 bg-muted/30">
         <div className="flex items-center gap-2 truncate">
