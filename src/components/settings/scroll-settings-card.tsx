@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   customScrollbarEnabledAtom,
@@ -115,17 +116,13 @@ export function ScrollSettingsCard({
                   Controls how fast the scroll catches up to user input. Lower
                   values feel softer and smoother.
                 </p>
-                <input
-                  type="range"
-                  min="0.01"
-                  max="0.4"
-                  step="0.01"
-                  value={scrollLerp}
-                  onChange={(e) =>
-                    setScrollLerp(Number.parseFloat(e.target.value))
-                  }
+                <Slider
                   aria-label="Scroll Velocity (Lerp)"
-                  className="w-full h-1.5 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary focus:outline-hidden"
+                  min={0.01}
+                  max={0.4}
+                  step={0.01}
+                  value={scrollLerp}
+                  onValueChange={setScrollLerp}
                 />
               </div>
             )}
@@ -144,17 +141,13 @@ export function ScrollSettingsCard({
                   Adjusts the easing duration of the scroll animation. Higher
                   values feel floaty.
                 </p>
-                <input
-                  type="range"
-                  min="0.2"
-                  max="3.0"
-                  step="0.1"
-                  value={scrollDuration}
-                  onChange={(e) =>
-                    setScrollDuration(Number.parseFloat(e.target.value))
-                  }
+                <Slider
                   aria-label="Scroll Duration (Acceleration)"
-                  className="w-full h-1.5 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary focus:outline-hidden"
+                  min={0.2}
+                  max={3}
+                  step={0.1}
+                  value={scrollDuration}
+                  onValueChange={setScrollDuration}
                 />
               </div>
             )}
