@@ -46,7 +46,9 @@ export const viewport: Viewport = {
 
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { ChosenCursor } from "@/components/chosen-cursor";
 import { CustomScrollbar } from "@/components/custom-scrollbar";
+import { HistoryTransition } from "@/components/history-transition";
 import { LenisProvider } from "@/components/lenis-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -95,8 +97,10 @@ export default function RootLayout({
           <AuthProvider>
             <LenisProvider>
               <CustomScrollbar />
+              <HistoryTransition />
               {children}
               <Toaster richColors position="top-right" />
+              <ChosenCursor />
             </LenisProvider>
           </AuthProvider>
         </ThemeProvider>
