@@ -252,6 +252,18 @@ function SidebarNavItems({
                         <Icon className="h-4 w-4" />
                         <span>{item.title}</span>
                       </SidebarMenuButton>
+                      {isActive ? (
+                        <React.ViewTransition
+                          name="sidebar-active"
+                          share="nav-bar"
+                          default="none"
+                        >
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary"
+                          />
+                        </React.ViewTransition>
+                      ) : null}
                     </SidebarMenuItem>
                   );
                 })}
