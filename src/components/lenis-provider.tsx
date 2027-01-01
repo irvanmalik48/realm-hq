@@ -51,6 +51,9 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // It only smooths wheels, and its loop would keep a phone busy for nothing
+    if (!window.matchMedia("(any-pointer: fine)").matches) return;
+
     const lenis = new Lenis({
       duration: duration,
       lerp: lerp,
