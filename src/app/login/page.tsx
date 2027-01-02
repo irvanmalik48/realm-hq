@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RedirectScreen } from "@/components/auth/redirect-screen";
+import { DirectionalTransition } from "@/components/directional-transition";
 import { safeReturnTo } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -23,8 +24,10 @@ export default function LoginPage({
   searchParams: SearchParams;
 }) {
   return (
-    <Suspense fallback={<RedirectScreen href="/auth/sign-in" />}>
-      <Redirect searchParams={searchParams} />
-    </Suspense>
+    <DirectionalTransition>
+      <Suspense fallback={<RedirectScreen href="/auth/sign-in" />}>
+        <Redirect searchParams={searchParams} />
+      </Suspense>
+    </DirectionalTransition>
   );
 }
