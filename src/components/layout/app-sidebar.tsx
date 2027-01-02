@@ -195,7 +195,7 @@ function SidebarNavItems({
   admin,
   hasPermission,
 }: {
-  handleNavClick: () => void;
+  handleNavClick: React.MouseEventHandler<HTMLElement>;
   admin: ReturnType<typeof useAuth>["admin"];
   hasPermission: ReturnType<typeof useAuth>["hasPermission"];
 }) {
@@ -281,7 +281,7 @@ function SidebarNavFallback({
   admin,
   hasPermission,
 }: {
-  handleNavClick: () => void;
+  handleNavClick: React.MouseEventHandler<HTMLElement>;
   admin: ReturnType<typeof useAuth>["admin"];
   hasPermission: ReturnType<typeof useAuth>["hasPermission"];
 }) {
@@ -345,11 +345,16 @@ export function AppSidebar() {
   const { user, admin, logout, hasPermission } = useAuth();
   const { state, isMobile, setOpenMobile } = useSidebar();
 
-  const handleNavClick = React.useCallback(() => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  }, [isMobile, setOpenMobile]);
+  // SidebarProvider closes the panel when the page changes; this is for the page already open
+  const handleNavClick = React.useCallback(
+    (event: React.MouseEvent<HTMLElement>) => {
+      const link = event.currentTarget.closest("a");
+      if (isMobile && link?.pathname === window.location.pathname) {
+        setOpenMobile(false);
+      }
+    },
+    [isMobile, setOpenMobile],
+  );
 
   return (
     <Sidebar collapsible="icon" style={{ viewTransitionName: "site-sidebar" }}>
