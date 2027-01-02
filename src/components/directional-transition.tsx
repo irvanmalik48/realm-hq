@@ -19,7 +19,9 @@ export function DirectionalTransition({
       }}
       default="none"
     >
-      {children}
+      {/* Stays in place when a page swaps its skeleton for content. Removing the element that
+          is animating would end the transition */}
+      <div>{children}</div>
     </ViewTransition>
   );
 }
