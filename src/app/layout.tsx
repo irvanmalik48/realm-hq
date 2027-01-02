@@ -50,6 +50,7 @@ import { ChosenCursor } from "@/components/chosen-cursor";
 import { CustomScrollbar } from "@/components/custom-scrollbar";
 import { HistoryTransition } from "@/components/history-transition";
 import { LenisProvider } from "@/components/lenis-provider";
+import { SteadyTransition } from "@/components/steady-transition";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -98,6 +99,7 @@ export default function RootLayout({
             <LenisProvider>
               <CustomScrollbar />
               <HistoryTransition />
+              <SteadyTransition />
               {children}
               <Toaster richColors position="top-right" />
               <ChosenCursor />
