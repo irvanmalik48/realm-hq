@@ -6,6 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { useAtom } from "jotai";
 import { PanelLeftIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +71,14 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+
+  // Closes together with the change of page. Closing on the click would cancel its transition
+  const pathname = usePathname();
+  const [openedOn, setOpenedOn] = React.useState(pathname);
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpenMobile(false);
+  }
 
   // This is the internal state of the sidebar backed by Jotai & storage.
   // We use openProp and setOpenProp for control from outside the component.
@@ -193,7 +202,9 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          // Closed, it stays for a moment unseen: it is part of the page transition, and
+          // removing it would end that early
+          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden data-ending-style:pointer-events-none data-ending-style:invisible data-ending-style:[transition:opacity_200ms_ease-in-out,translate_200ms_ease-in-out,visibility_0s_800ms]"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
