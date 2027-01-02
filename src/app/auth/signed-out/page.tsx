@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
+import { DirectionalTransition } from "@/components/directional-transition";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Signed out" };
@@ -28,6 +29,7 @@ async function SignedOutCard({ searchParams }: { searchParams: SearchParams }) {
       <Link
         href="/login"
         prefetch={false}
+        transitionTypes={["nav-forward"]}
         className={buttonVariants({ className: "w-full" })}
       >
         Sign in
@@ -42,8 +44,10 @@ export default function SignedOutPage({
   searchParams: SearchParams;
 }) {
   return (
-    <Suspense>
-      <SignedOutCard searchParams={searchParams} />
-    </Suspense>
+    <DirectionalTransition>
+      <Suspense>
+        <SignedOutCard searchParams={searchParams} />
+      </Suspense>
+    </DirectionalTransition>
   );
 }
